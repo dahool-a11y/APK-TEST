@@ -46,7 +46,7 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 - Die Statuszeile zeigt den Pegel des Kameratons. "Hören" spielt ihn am Handy ab (nur mit Kopfhörer).
 - "Ton an/AUS" schaltet den Ton im Stream stumm.
 - "Vorlesen" liest neue Chatnachrichten vor. Befehle (!…) und bekannte Bots werden übersprungen.
-- Updates: Die App fragt beim Start nach, oder Setup → "Nach Update suchen".
+- Updates: vorerst von Hand über den Download-Link (Update-Funktion ist ausgebaut).
 
 ## Wenn etwas hakt
 - Kein Bild: Steht unter der Statuszeile eine Meldung? Handy-IP im Setup prüfen.

@@ -24,7 +24,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.blumenthal.irlcam.dji.DjiDeviceState
-import com.blumenthal.irlcam.update.UpdateDialog
 
 class MainActivity : Activity() {
 
@@ -52,7 +51,6 @@ class MainActivity : Activity() {
         Engine.init(this)
         setContentView(buildLayout())
         requestPermissions()
-        if (savedInstanceState == null) UpdateDialog.check(this, silent = true)
     }
 
     private fun buildLayout(): View {
