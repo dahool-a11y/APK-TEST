@@ -5,7 +5,7 @@ on:
     branches: [irlcam]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -46,3 +46,14 @@ jobs:
         with:
           name: IRLCam-apk
           path: IRLCam.apk
+
+      # Eigener Tag "irlcam": der Tag "latest" gehört dem Fahrtprofil und bleibt unberührt
+      - name: APK als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete irlcam --cleanup-tag --yes || true
+          gh release create irlcam IRLCam.apk --target "$GITHUB_SHA" \
+            --title "IRL Cam (Build ${{ github.run_number }})" \
+            --notes "Commit ${GITHUB_SHA::7}" \
+            --prerelease --latest=false

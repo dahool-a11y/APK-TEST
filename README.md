@@ -9,7 +9,7 @@ Osmo Action 3 → (Hotspot) → Samsung S10 → (Mobilfunk) → Twitch, mit Chat
   Rechne beim ersten Lauf mit Fehlern.
 
 ## 1. Bauen
-Fertige APK von GitHub: Tab "Actions" → "Build IRL Cam" → neuester grüner Lauf → unten "IRLCam-apk" (ZIP) laden, entpacken, installieren.
+Fertige APK am Handy laden: https://github.com/dahool-a11y/APK-TEST/releases/tag/irlcam → IRLCam.apk
 
 Oder selbst in Android Studio:
 1. ZIP entpacken, in Android Studio (aktuelle Version) "Open" und den Ordner `IRLCam` wählen.
