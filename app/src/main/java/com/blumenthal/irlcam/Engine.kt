@@ -1,0 +1,485 @@
+package com.blumenthal.irlcam
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.SurfaceView
+import com.blumenthal.irlcam.chat.ChatMessage
+import com.blumenthal.irlcam.chat.TwitchAuth
+import com.blumenthal.irlcam.chat.TwitchChat
+import com.blumenthal.irlcam.dji.DjiDevice
+import com.blumenthal.irlcam.dji.DjiDeviceDelegate
+import com.blumenthal.irlcam.dji.DjiDeviceState
+import com.blumenthal.irlcam.dji.SettingsDjiDeviceImageStabilization
+import com.blumenthal.irlcam.dji.SettingsDjiDeviceModel
+import com.blumenthal.irlcam.dji.SettingsDjiDeviceResolution
+import com.blumenthal.irlcam.media.CameraAudioSource
+import com.blumenthal.irlcam.media.CameraVideoSource
+import com.blumenthal.irlcam.media.PcmConverter
+import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.rtmp.Flv
+import com.blumenthal.irlcam.rtmp.RtmpServer
+import com.pedro.common.ConnectChecker
+import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
+import com.pedro.library.generic.GenericStream
+import com.pedro.library.util.BitrateAdapter
+import java.net.Inet4Address
+import java.net.NetworkInterface
+
+/** Herzstück der App. Lebt unabhängig von der Oberfläche. Nur vom Main-Thread bedienen. */
+@SuppressLint("StaticFieldLeak") // hält nur den Application-Context
+object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
+
+    private const val RTMP_PORT = 1935
+    private const val AUDIO_BITRATE = 128_000
+
+    private lateinit var app: Context
+    lateinit var settings: Settings
+        private set
+    lateinit var auth: TwitchAuth
+        private set
+    private lateinit var stream: GenericStream
+    private lateinit var overlay: OverlayRenderer
+    private val main = Handler(Looper.getMainLooper())
+
+    private val video = CameraVideoSource()
+    private val audio = CameraAudioSource()
+    private var server: RtmpServer? = null
+    private var camera: DjiDevice? = null
+    private var chat: TwitchChat? = null
+    private var chatChannel = ""
+    private var preview: SurfaceView? = null
+    private var filter: ImageFilterRender? = null
+    private var preparedKey = ""
+    private var nalLength = 4
+
+    // Zustand für die Oberfläche
+    var cameraState = DjiDeviceState.IDLE
+        private set
+    var receiving = false
+        private set
+    var live = false
+        private set
+    var liveStatus = "offline"
+        private set
+    var uploadKbps = 0L
+        private set
+    var message = ""
+        private set
+    var chatStatus = ""
+        private set
+    val chatMessages = ArrayList<ChatMessage>()
+    var onChange: (() -> Unit)? = null
+    var onChatChange: (() -> Unit)? = null
+
+    var muted: Boolean
+        get() = audio.muted
+        set(value) {
+            audio.muted = value
+            changed()
+        }
+
+    private val adapter = BitrateAdapter { total ->
+        stream.setVideoBitrateOnFly((total - AUDIO_BITRATE).coerceAtLeast(500_000))
+    }
+
+    private var initialized = false
+
+    fun init(context: Context) {
+        if (initialized) return
+        app = context.applicationContext
+        settings = Settings(app)
+        auth = TwitchAuth(settings.prefs)
+        overlay = OverlayRenderer(settings)
+        stream = GenericStream(app, this, video, audio)
+        // Bleibt die Kamera kurz weg, wird das letzte Bild weiter gesendet
+        stream.getGlInterface().setForceRender(true, 15)
+        initialized = true
+        applySettings()
+        main.postDelayed(clockTick, 15_000)
+    }
+
+    private val clockTick = object : Runnable {
+        override fun run() {
+            if (settings.clockEnabled) updateOverlay()
+            changed()
+            main.postDelayed(this, 15_000)
+        }
+    }
+
+    /** Nach Änderungen in den Einstellungen aufrufen. */
+    fun applySettings() {
+        val key = "${settings.fullHd}-${settings.bitrateKbps}"
+        if (key != preparedKey && !stream.isStreaming) {
+            val view = preview
+            if (stream.isOnPreview) stream.stopPreview()
+            try {
+                val width = if (settings.fullHd) 1920 else 1280
+                val height = if (settings.fullHd) 1080 else 720
+                val ok = stream.prepareVideo(width, height, settings.bitrateKbps * 1000, fps = 30, iFrameInterval = 2) &&
+                    stream.prepareAudio(PcmConverter.OUTPUT_RATE, true, AUDIO_BITRATE)
+                if (ok) preparedKey = key else report("Encoder konnte nicht vorbereitet werden")
+            } catch (e: Exception) {
+                report("Encoder-Fehler: ${e.message}")
+            }
+            view?.let { attachPreview(it) }
+        }
+        restartChatIfNeeded()
+        updateOverlay(recreate = true)
+    }
+
+    // ---------- Vorschau ----------
+
+    fun attachPreview(view: SurfaceView) {
+        preview = view
+        if (stream.isOnPreview) {
+            // Größe geändert (z. B. Chat ein-/ausgeblendet)
+            stream.getGlInterface().setPreviewResolution(view.width, view.height)
+            return
+        }
+        if (preparedKey.isEmpty() || !view.holder.surface.isValid) return
+        try {
+            stream.startPreview(view)
+            updateOverlay(recreate = true)
+        } catch (e: Exception) {
+            report("Vorschau-Fehler: ${e.message}")
+        }
+    }
+
+    fun detachPreview() {
+        preview = null
+        if (stream.isOnPreview) stream.stopPreview()
+    }
+
+    // ---------- Kamera ----------
+
+    val cameraActive: Boolean
+        get() = server != null
+
+    private val closeServer = Runnable {
+        server?.stop()
+        server = null
+        receiving = false
+        keepAlive()
+        changed()
+    }
+
+    fun cameraUrl(): String? {
+        val ip = settings.phoneIp.ifEmpty { findLocalIp() } ?: return null
+        return "rtmp://$ip:$RTMP_PORT/live/${settings.cameraKey}"
+    }
+
+    private fun findLocalIp(): String? {
+        val candidates = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { nic ->
+                nic.inetAddresses.toList()
+                    .filter { it is Inet4Address && it.isSiteLocalAddress }
+                    .map { nic.name to it.hostAddress }
+            }
+        // Samsung nennt den Hotspot meist swlan0 oder ap0; sonst normales WLAN
+        for (prefix in listOf("swlan", "ap", "wlan1", "wlan")) {
+            candidates.firstOrNull { it.first.startsWith(prefix) }?.let { return it.second }
+        }
+        return null
+    }
+
+    private fun startServer(): Boolean {
+        if (server != null) return true
+        return try {
+            server = RtmpServer(RTMP_PORT, settings.cameraKey, this).also { it.start() }
+            true
+        } catch (e: Exception) {
+            server = null
+            report("Port $RTMP_PORT ist belegt: ${e.message}")
+            false
+        }
+    }
+
+    /** Startet den Empfang und weist die Kamera per Bluetooth an, an die App zu senden. */
+    fun connectCamera() {
+        main.removeCallbacks(closeServer)
+        if (!startServer()) return
+        keepAlive()
+        val url = cameraUrl() ?: return report("Keine lokale IP gefunden. Ist der Hotspot an?")
+        if (settings.cameraAddress.isEmpty() || settings.wifiSsid.isEmpty() || settings.wifiPassword.isEmpty()) {
+            report("Empfang läuft: $url (Kamera/Hotspot in den Einstellungen fehlt)")
+            return
+        }
+        report("Kamera sendet an $url")
+        try {
+            val device = camera ?: DjiDevice(app).also { it.delegate = this; camera = it }
+            device.startLiveStream(
+                address = settings.cameraAddress,
+                wifiSsid = settings.wifiSsid,
+                wifiPassword = settings.wifiPassword,
+                rtmpUrl = url,
+                resolution = if (settings.fullHd) SettingsDjiDeviceResolution.r1080p else SettingsDjiDeviceResolution.r720p,
+                fps = 30,
+                bitrateKbps = if (settings.fullHd) 6000 else 4000,
+                imageStabilization = SettingsDjiDeviceImageStabilization.OFF,
+                model = SettingsDjiDeviceModel.OSMO_ACTION_3
+            )
+        } catch (e: Exception) {
+            report("Bluetooth-Fehler: ${e.message}")
+        }
+    }
+
+    fun disconnectCamera() {
+        runCatching { camera?.stopLiveStream() }
+        // Server kurz offen lassen, damit die Kamera sauber stoppen kann
+        main.removeCallbacks(closeServer)
+        main.postDelayed(closeServer, 4_000)
+    }
+
+    val cameraBattery: Int?
+        get() = camera?.getBatteryPercentage()
+
+    override fun djiDeviceStreamingState(device: DjiDevice, state: DjiDeviceState) {
+        main.post {
+            cameraState = state
+            if (state == DjiDeviceState.WIFI_SETUP_FAILED) report("Kamera kommt nicht ins WLAN: Hotspot-Name/Passwort prüfen")
+            changed()
+        }
+    }
+
+    // ---------- RTMP-Empfang (Hintergrund-Threads) ----------
+
+    override fun onPublishStart() {
+        main.post {
+            receiving = true
+            report("Kamerabild kommt an")
+        }
+    }
+
+    override fun onPublishStop() {
+        main.post {
+            receiving = false
+            report("Kamerabild unterbrochen")
+        }
+    }
+
+    override fun onVideo(data: ByteArray, timestampMs: Long) {
+        when (val parsed = Flv.parseVideo(data, nalLength)) {
+            is Flv.Video.Config -> {
+                nalLength = parsed.naluLengthSize
+                video.onConfig(parsed)
+            }
+            is Flv.Video.Frame -> video.onFrame(parsed)
+            Flv.Video.Unsupported -> main.post { if (message != UNSUPPORTED) report(UNSUPPORTED) }
+            Flv.Video.Ignored -> Unit
+        }
+    }
+
+    private const val UNSUPPORTED = "Kamera sendet kein H.264 – bitte in der Kamera H.264 einstellen"
+
+    override fun onAudio(data: ByteArray, timestampMs: Long) {
+        when (val parsed = Flv.parseAudio(data)) {
+            is Flv.Audio.Config -> audio.onConfig(parsed)
+            is Flv.Audio.Frame -> audio.onFrame(parsed.data)
+            Flv.Audio.Ignored -> Unit
+        }
+    }
+
+    override fun onLog(message: String) {
+        Log.d("IRLCam", message)
+        main.post { report(message) }
+    }
+
+    // ---------- Twitch ----------
+
+    fun startLive() {
+        if (stream.isStreaming) return
+        if (settings.streamKey.isEmpty()) return report("Stream-Key fehlt (Einstellungen)")
+        if (preparedKey.isEmpty()) return report("Encoder nicht bereit")
+        val suffix = if (settings.testMode) "?bandwidthtest=true" else ""
+        try {
+            adapter.setMaxBitrate(settings.bitrateKbps * 1000 + AUDIO_BITRATE)
+            stream.getStreamClient().setReTries(1000)
+            stream.startStream("rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
+            live = true
+            liveStatus = "verbinde …"
+            updateOverlay(recreate = true)
+            keepAlive()
+        } catch (e: Exception) {
+            report("Start fehlgeschlagen: ${e.message}")
+        }
+        changed()
+    }
+
+    fun stopLive(status: String = "offline") {
+        if (stream.isStreaming) stream.stopStream()
+        live = false
+        liveStatus = status
+        uploadKbps = 0
+        keepAlive()
+        changed()
+        // Während des Streams geänderte Qualität jetzt übernehmen
+        if (preparedKey != "${settings.fullHd}-${settings.bitrateKbps}") main.post { applySettings() }
+    }
+
+    override fun onConnectionStarted(url: String) = Unit // URL enthält den Stream-Key: nie anzeigen
+
+    override fun onConnectionSuccess() {
+        main.post {
+            if (!live) return@post
+            stream.getStreamClient().setReTries(1000)
+            liveStatus = if (settings.testMode) "TEST (nicht öffentlich)" else "LIVE"
+            changed()
+        }
+    }
+
+    override fun onConnectionFailed(reason: String) {
+        main.post {
+            if (!live) return@post
+            if (stream.getStreamClient().reTry(5_000, reason, null)) {
+                liveStatus = "verbinde neu …"
+                changed()
+            } else {
+                stopLive("Fehler: $reason")
+            }
+        }
+    }
+
+    override fun onNewBitrate(bitrate: Long) {
+        main.post {
+            if (!live) return@post
+            uploadKbps = bitrate / 1000
+            adapter.adaptBitrate(bitrate, stream.getStreamClient().hasCongestion())
+            changed()
+        }
+    }
+
+    override fun onDisconnect() = Unit
+
+    override fun onAuthError() {
+        main.post { stopLive("Stream-Key abgelehnt") }
+    }
+
+    override fun onAuthSuccess() = Unit
+
+    // ---------- Chat ----------
+
+    fun restartChat() {
+        chat?.stop()
+        chat = null
+        chatChannel = ""
+        restartChatIfNeeded()
+    }
+
+    private fun restartChatIfNeeded() {
+        val channel = settings.channel
+        if (channel == chatChannel) return
+        chat?.stop()
+        chat = null
+        chatChannel = channel
+        chatMessages.clear()
+        chatStatus = if (channel.isEmpty()) "Kein Kanal eingestellt" else "Chat verbindet …"
+        if (channel.isNotEmpty()) {
+            lateinit var created: TwitchChat
+            created = TwitchChat(channel, auth::credentials, object : TwitchChat.Listener {
+                // Meldungen eines bereits ersetzten Chats ignorieren
+                private fun onMain(block: () -> Unit) {
+                    main.post { if (chat === created) block() }
+                }
+
+                override fun onMessage(message: ChatMessage) = onMain {
+                    chatMessages.add(message)
+                    while (chatMessages.size > 100) chatMessages.removeAt(0)
+                    chatChanged()
+                }
+
+                override fun onDelete(messageId: String?, user: String?) = onMain {
+                    when {
+                        messageId != null -> chatMessages.removeAll { it.id == messageId }
+                        user != null -> chatMessages.removeAll { it.user == user }
+                        else -> chatMessages.clear()
+                    }
+                    chatChanged()
+                }
+
+                override fun onStatus(text: String) = onMain {
+                    chatStatus = text
+                    onChatChange?.invoke()
+                }
+            })
+            chat = created
+            created.start()
+        }
+        onChatChange?.invoke()
+    }
+
+    val canChat: Boolean
+        get() = chat?.canSend == true
+
+    fun say(text: String) {
+        chat?.say(text)
+    }
+
+    private var overlayPending = false
+
+    private fun chatChanged() {
+        onChatChange?.invoke()
+        // Bei schnellem Chat höchstens zweimal pro Sekunde neu zeichnen
+        if (settings.chatOverlay && !overlayPending) {
+            overlayPending = true
+            main.postDelayed({
+                overlayPending = false
+                updateOverlay()
+            }, 500)
+        }
+    }
+
+    // ---------- Overlays ----------
+
+    private fun updateOverlay(recreate: Boolean = false) {
+        val gl = stream.getGlInterface()
+        try {
+            if (recreate || !overlay.hasContent()) {
+                if (filter != null) gl.clearFilters()
+                filter = null
+            }
+            if (!overlay.hasContent()) return
+            val image = overlay.render(chatMessages)
+            val current = filter
+            if (current == null) {
+                val created = ImageFilterRender()
+                gl.addFilter(created)
+                created.setImage(image)
+                created.setScale(100f, 100f)
+                created.setPosition(0f, 0f)
+                filter = created
+            } else {
+                current.setImage(image)
+            }
+        } catch (e: Exception) {
+            report("Overlay-Fehler: ${e.message}")
+        }
+    }
+
+    // ---------- Sonstiges ----------
+
+    fun phoneTemperature(): Float? {
+        val intent = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val value = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)
+        return if (value > 0) value / 10f else null
+    }
+
+    private fun keepAlive() {
+        if (live || server != null) KeepAliveService.start(app) else KeepAliveService.stop(app)
+    }
+
+    private fun report(text: String) {
+        message = text
+        changed()
+    }
+
+    private fun changed() {
+        onChange?.invoke()
+    }
+}

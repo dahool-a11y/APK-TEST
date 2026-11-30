@@ -1,0 +1,260 @@
+package com.blumenthal.irlcam
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.Toast
+import com.blumenthal.irlcam.overlay.OverlayRenderer
+import kotlin.concurrent.thread
+
+class SettingsActivity : Activity() {
+
+    private lateinit var settings: Settings
+    private lateinit var list: LinearLayout
+    private val handler = Handler(Looper.getMainLooper())
+    @Volatile private var loginRun = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Engine.init(this)
+        settings = Engine.settings
+        list = column().apply { setPadding(dp(16), dp(16), dp(16), dp(32)) }
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(24, 24, 27))
+            fitsSystemWindows = true
+            addView(list)
+        })
+        build()
+    }
+
+    private fun build() {
+        list.removeAllViews()
+
+        section("Kamera (DJI Osmo Action 3)")
+        val address = settings.cameraAddress
+        list.addView(label(if (address.isEmpty()) "Noch keine Kamera gewählt" else "Gewählt: $address"))
+        list.addView(button("Kamera suchen") { scan() })
+        field("wifiSsid", "Hotspot-Name")
+        field("wifiPassword", "Hotspot-Passwort", secret = true)
+        field("phoneIp", "Handy-IP (leer = automatisch)")
+        list.addView(label("Adresse für die Kamera: ${Engine.cameraUrl() ?: "Hotspot ist aus"}", 12f, Color.LTGRAY))
+
+        section("Twitch")
+        field("streamKey", "Stream-Key", secret = true)
+        check("testMode", "Testmodus (nicht öffentlich)", true)
+        check("fullHd", "1080p statt 720p (wärmer)")
+        field("bitrate", "Video-Bitrate in kbps (800–6000)", "3500", numeric = true)
+
+        section("Chat")
+        field("channel", "Kanalname")
+        field("clientId", "Client-ID (nur zum Selbstschreiben)")
+        val login = settings.prefs.getString("chatLogin", null)
+        if (login == null) {
+            list.addView(button("Bei Twitch anmelden") { login() })
+        } else {
+            list.addView(button("$login abmelden") {
+                Engine.auth.logout()
+                Engine.restartChat()
+                build()
+            })
+        }
+
+        section("Overlays (werden mitgesendet)")
+        check("logoEnabled", "Bild/Logo")
+        list.addView(button(if (settings.logoFile.exists()) "Anderes Bild wählen" else "Bild wählen") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            startActivityForResult(intent, PICK_IMAGE)
+        })
+        field("logoWidth", "Bildbreite in % (5–100; 100 = Vollbild-Rahmen)", "15", numeric = true)
+        position("logoPosition", 2)
+        check("textEnabled", "Textzeile")
+        field("text", "Text")
+        position("textPosition", 0)
+        check("clockEnabled", "Uhrzeit")
+        position("clockPosition", 1)
+        check("chatOverlay", "Chat im Stream anzeigen")
+        position("chatPosition", 3)
+
+        section("Info")
+        list.addView(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))
+    }
+
+    private fun section(title: String) {
+        list.addView(label(title, 18f, Color.rgb(169, 112, 255)).apply { setPadding(0, dp(18), 0, dp(6)) })
+    }
+
+    private fun field(key: String, title: String, default: String = "", secret: Boolean = false, numeric: Boolean = false) {
+        list.addView(label(title, 12f, Color.LTGRAY))
+        list.addView(EditText(this).apply {
+            setSingleLine()
+            setTextColor(Color.WHITE)
+            inputType = when {
+                numeric -> InputType.TYPE_CLASS_NUMBER
+                secret -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            setText(settings.prefs.getString(key, default))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    settings.prefs.edit().putString(key, s.toString()).apply()
+                }
+            })
+        })
+    }
+
+    private fun check(key: String, title: String, default: Boolean = false) {
+        list.addView(CheckBox(this).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            isChecked = settings.prefs.getBoolean(key, default)
+            setOnCheckedChangeListener { _, value -> settings.prefs.edit().putBoolean(key, value).apply() }
+        })
+    }
+
+    private fun position(key: String, default: Int) {
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, OverlayRenderer.POSITIONS)
+        spinner.setBackgroundColor(Color.LTGRAY)
+        spinner.setSelection(settings.prefs.getInt(key, default))
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
+                settings.prefs.edit().putInt(key, index).apply()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        list.addView(spinner)
+    }
+
+    /** Sucht 10 Sekunden nach DJI-Geräten (Hersteller-Kennung 0x08AA). */
+    @SuppressLint("MissingPermission")
+    private fun scan() {
+        try {
+            val scanner = getSystemService(BluetoothManager::class.java).adapter?.bluetoothLeScanner
+                ?: return toast("Bitte Bluetooth einschalten")
+            val found = LinkedHashMap<String, String>()
+            val callback = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    if (result.scanRecord?.getManufacturerSpecificData(0x08AA) == null) return
+                    val address = result.device.address
+                    found[address] = "${result.device.name ?: "DJI"}  ($address)"
+                }
+            }
+            val options = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+            scanner.startScan(null, options, callback)
+            toast("Suche läuft 10 Sekunden …")
+            handler.postDelayed({
+                runCatching { scanner.stopScan(callback) }
+                if (isFinishing || isDestroyed) return@postDelayed
+                if (found.isEmpty()) {
+                    toast("Nichts gefunden. Kamera an? Mimo und dji-remote geschlossen? Standort an?")
+                } else {
+                    val addresses = found.keys.toList()
+                    AlertDialog.Builder(this)
+                        .setTitle("Kamera wählen")
+                        .setItems(found.values.toTypedArray()) { _, index ->
+                            settings.prefs.edit().putString("cameraAddress", addresses[index]).apply()
+                            build()
+                        }
+                        .show()
+                }
+            }, 10_000)
+        } catch (e: SecurityException) {
+            toast("Bluetooth-/Standort-Berechtigung fehlt")
+        }
+    }
+
+    private fun login() {
+        val clientId = settings.clientId
+        if (clientId.isEmpty()) return toast("Erst die Client-ID eintragen (siehe Anleitung)")
+        val run = ++loginRun
+        thread {
+            try {
+                val code = Engine.auth.requestDeviceCode(clientId)
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    AlertDialog.Builder(this)
+                        .setTitle("Code: ${code.userCode}")
+                        .setMessage("Seite öffnen, Code bestätigen und dann zur App zurückkehren.")
+                        .setPositiveButton("Seite öffnen") { _, _ ->
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.url))) }
+                                .onFailure { toast(code.url) }
+                        }
+                        .show()
+                }
+                val end = System.currentTimeMillis() + code.expiresIn * 1000L
+                while (run == loginRun && System.currentTimeMillis() < end) {
+                    Thread.sleep(code.interval * 1000L)
+                    // Im Browser kann das Netz kurz haken: dann einfach weiter versuchen
+                    val done = try {
+                        Engine.auth.pollToken(clientId, code)
+                    } catch (e: java.io.IOException) {
+                        false
+                    }
+                    if (done) {
+                        runOnUiThread {
+                            Engine.restartChat()
+                            if (!isDestroyed) {
+                                toast("Angemeldet")
+                                build()
+                            }
+                        }
+                        return@thread
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Anmeldung fehlgeschlagen: ${e.message}") }
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data ?: return
+        if (requestCode != PICK_IMAGE || resultCode != RESULT_OK) return
+        try {
+            val image = contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
+            if (image == null) return toast("Bild nicht lesbar (PNG oder JPG)")
+            contentResolver.openInputStream(uri)!!.use { input ->
+                settings.logoFile.outputStream().use { input.copyTo(it) }
+            }
+            settings.prefs.edit().putBoolean("logoEnabled", true).apply()
+            build()
+        } catch (e: Exception) {
+            toast("Bild nicht lesbar: ${e.message}")
+        }
+    }
+
+    override fun onDestroy() {
+        loginRun++
+        super.onDestroy()
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        const val PICK_IMAGE = 2
+    }
+}

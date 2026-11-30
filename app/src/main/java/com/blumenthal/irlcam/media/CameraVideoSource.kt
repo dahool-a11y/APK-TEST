@@ -1,0 +1,129 @@
+package com.blumenthal.irlcam.media
+
+import android.graphics.SurfaceTexture
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.util.Log
+import android.view.Surface
+import com.blumenthal.irlcam.rtmp.Flv
+import com.pedro.encoder.input.sources.OrientationConfig
+import com.pedro.encoder.input.sources.OrientationForced
+import com.pedro.encoder.input.sources.video.VideoSource
+import java.nio.ByteBuffer
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** Dekodiert das H.264 der Kamera direkt auf die Grafikfläche von RootEncoder. */
+class CameraVideoSource : VideoSource() {
+
+    private val queue = LinkedBlockingQueue<Flv.Video.Frame>()
+    @Volatile private var config: Flv.Video.Config? = null
+    @Volatile private var configChanged = false
+    @Volatile private var running = false
+    private var worker: Thread? = null
+
+    fun onConfig(value: Flv.Video.Config) {
+        config = value
+        queue.clear()
+        configChanged = true
+    }
+
+    fun onFrame(frame: Flv.Video.Frame) {
+        if (!running) return
+        // Hinkt der Dekoder stark hinterher: verwerfen statt Verzögerung aufbauen
+        if (queue.size > 90) {
+            queue.clear()
+            configChanged = true
+        }
+        queue.offer(frame)
+    }
+
+    override fun create(width: Int, height: Int, fps: Int, rotation: Int): Boolean = true
+
+    override fun start(surfaceTexture: SurfaceTexture) {
+        this.surfaceTexture = surfaceTexture
+        if (running) return
+        running = true
+        queue.clear()
+        val surface = Surface(surfaceTexture)
+        worker = thread(name = "video-decoder") { decodeLoop(surface) }
+    }
+
+    override fun stop() {
+        running = false
+        worker?.join(1000)
+        worker = null
+        queue.clear()
+    }
+
+    override fun release() {}
+
+    override fun isRunning(): Boolean = running
+
+    override fun getOrientationConfig() = OrientationConfig(forced = OrientationForced.LANDSCAPE)
+
+    private fun decodeLoop(surface: Surface) {
+        var codec: MediaCodec? = null
+        var needKeyFrame = true
+        var pending: Flv.Video.Frame? = null
+        val info = MediaCodec.BufferInfo()
+        while (running) {
+            try {
+                if (configChanged) {
+                    configChanged = false
+                    codec?.release()
+                    codec = null
+                    pending = null
+                }
+                val current = config
+                if (codec == null) {
+                    if (current == null) {
+                        Thread.sleep(20)
+                        continue
+                    }
+                    codec = createDecoder(current, surface)
+                    needKeyFrame = true
+                }
+                if (pending == null) pending = queue.poll(5, TimeUnit.MILLISECONDS)
+                val frame = pending
+                if (frame != null && needKeyFrame && !frame.keyFrame) {
+                    pending = null
+                } else if (frame != null) {
+                    val index = codec.dequeueInputBuffer(5_000)
+                    if (index >= 0) {
+                        codec.getInputBuffer(index)!!.apply { clear(); put(frame.data) }
+                        codec.queueInputBuffer(index, 0, frame.data.size, System.nanoTime() / 1000, 0)
+                        needKeyFrame = false
+                        pending = null
+                    }
+                }
+                var out = codec.dequeueOutputBuffer(info, 0)
+                while (out != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (out >= 0) codec.releaseOutputBuffer(out, true)
+                    out = codec.dequeueOutputBuffer(info, 0)
+                }
+            } catch (e: InterruptedException) {
+                break
+            } catch (e: Exception) {
+                Log.e("CameraVideoSource", "Dekoder-Fehler, starte neu", e)
+                runCatching { codec?.release() }
+                codec = null
+                pending = null
+                runCatching { Thread.sleep(200) }
+            }
+        }
+        runCatching { codec?.release() }
+        surface.release()
+    }
+
+    private fun createDecoder(config: Flv.Video.Config, surface: Surface): MediaCodec {
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1080)
+        format.setByteBuffer("csd-0", ByteBuffer.wrap(config.sps))
+        format.setByteBuffer("csd-1", ByteBuffer.wrap(config.pps))
+        val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        codec.configure(format, surface, null, 0)
+        codec.start()
+        return codec
+    }
+}

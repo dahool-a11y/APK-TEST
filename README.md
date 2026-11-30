@@ -1,0 +1,53 @@
+# IRL Cam – Version 0.1
+
+Osmo Action 3 → (Hotspot) → Samsung S10 → (Mobilfunk) → Twitch, mit Chat und Overlays.
+
+## Stand der Prüfung (bitte lesen)
+- Geprüft: Der App-Code kompiliert gegen die Android-API (die Streaming-Bibliothek dabei durch Platzhalter ersetzt).
+  Der RTMP-Empfang wurde mit einem 720p- und 1080p-Teststream (H.264/AAC) getestet.
+- NICHT geprüft: Gradle-Build, APK, alles auf echtem Gerät (Dekoder, Bluetooth in dieser App, Twitch, Chat, Overlays).
+  Rechne beim ersten Lauf mit Fehlern.
+
+## 1. Bauen
+Fertige APK von GitHub: Tab "Actions" → "Build IRL Cam" → neuester grüner Lauf → unten "IRLCam-apk" (ZIP) laden, entpacken, installieren.
+
+Oder selbst in Android Studio:
+1. ZIP entpacken, in Android Studio (aktuelle Version) "Open" und den Ordner `IRLCam` wählen.
+2. Gradle-Sync abwarten (lädt beim ersten Mal einiges herunter). Fehlt das SDK 36, auf "Install" klicken.
+3. S10: Einstellungen → Telefoninfo → Softwareinformationen → 7× auf "Buildnummer" tippen,
+   dann Entwickleroptionen → USB-Debugging einschalten.
+4. S10 per USB anschließen und in Android Studio auf ▶ klicken.
+
+## 2. Einrichten (Button "Setup")
+1. Hotspot am S10 einschalten.
+2. Kamera einschalten, DJI Mimo und dji-remote komplett schließen, "Kamera suchen" und Kamera wählen.
+3. Hotspot-Name und -Passwort exakt eintragen.
+4. Twitch Stream-Key eintragen. Testmodus bleibt zuerst AN.
+5. Kanalname für den Chat eintragen.
+
+Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher der App.
+
+## 3. Streamen
+1. "Kamera an" → warten, bis oben "Kamera: Bild da" steht.
+2. "LIVE gehen". Im Testmodus auf https://inspector.twitch.tv kontrollieren.
+3. Passt alles: Testmodus ausschalten.
+4. Zum Beenden: "Stop", dann "Kamera aus".
+
+## 4. Selbst im Chat schreiben (optional)
+1. https://dev.twitch.tv/console/apps → Anwendung registrieren (Zwei-Faktor-Anmeldung bei Twitch nötig).
+   OAuth Redirect: `http://localhost`, Kategorie: Chat Bot, Client-Typ: Öffentlich.
+2. Client-ID in der App eintragen → "Bei Twitch anmelden" → Code im Browser bestätigen → zur App zurück.
+
+## 5. Overlays
+- Bild/Logo (PNG mit Transparenz), Textzeile, Uhrzeit, Chat. Position je Ecke wählbar.
+- Eigenes Design als Rahmen: PNG in 1280×720 anlegen, Bildbreite 100 %.
+
+## Wenn etwas hakt
+- Kein Bild: Steht unter der Statuszeile eine Meldung? Handy-IP im Setup prüfen.
+  Ersatzweg: "Kamera an" drücken und in dji-remote als RTMP-Ziel die im Setup angezeigte Adresse eintragen.
+- Meldung "kein H.264": in der Kamera die Videokompression auf H.264 stellen.
+- Zu warm: 720p, Bitrate 3000, Bildschirmhelligkeit runter. Oben wird die Akkutemperatur angezeigt.
+
+## Lizenzen
+Kamerasteuerung: dji-remote (MIT, siehe app/src/main/java/com/blumenthal/irlcam/dji/LICENSE-dji-remote.txt),
+basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
