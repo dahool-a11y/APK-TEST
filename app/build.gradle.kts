@@ -11,7 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.blumenthal.irlcam"
+        applicationId = "com.blumenthal.irlcam2"
         minSdk = 29
         targetSdk = 35
         versionCode = buildNumber
