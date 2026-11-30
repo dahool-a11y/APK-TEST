@@ -1,5 +1,8 @@
 package com.blumenthal.irlcam.media
 
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.util.Log
@@ -14,63 +17,139 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * Dekodiert den AAC-Ton der Kamera. Fällt die Kamera aus, wird Stille gesendet,
- * damit der Twitch-Stream eine durchgehende Tonspur behält.
+ * Dekodiert den AAC-Ton der Kamera, sobald er ankommt (auch ohne Stream, für
+ * Pegelanzeige und Mithören). Fällt die Kamera aus, bekommt der Stream Stille,
+ * damit Twitch eine durchgehende Tonspur behält.
  */
 class CameraAudioSource : AudioSource() {
 
     private val queue = LinkedBlockingQueue<ByteArray>()
     @Volatile private var config: Flv.Audio.Config? = null
     @Volatile private var configChanged = false
-    @Volatile private var running = false
+    @Volatile private var consumer: GetMicrophoneData? = null
     @Volatile var muted = false
+    @Volatile var monitor = false
+
+    // Diagnose für die Oberfläche
+    @Volatile var packets = 0L
+        private set
+    @Volatile var error: String? = null
+        private set
+    @Volatile private var peak = 0
+    @Volatile private var lastDecoded = 0L
     private var worker: Thread? = null
+
+    /** Pegel 0..100 der letzten halben Sekunde, null = kein Ton von der Kamera. */
+    val level: Int?
+        get() {
+            if (System.nanoTime() - lastDecoded > 1_500_000_000L) return null
+            val value = peak * 100 / 32767
+            peak = 0
+            return value
+        }
+
+    val hasConfig: Boolean
+        get() = config != null
+
+    val format: String
+        get() = config?.let { "${it.sampleRate} Hz, ${it.channels} Kanal/Kanäle" } ?: "unbekannt"
 
     fun onConfig(value: Flv.Audio.Config) {
         config = value
         queue.clear()
         configChanged = true
+        ensureWorker()
     }
 
     fun onFrame(data: ByteArray) {
-        if (!running) return
+        packets++
         if (queue.size > 150) queue.clear()
         queue.offer(data)
+        ensureWorker()
+    }
+
+    fun onUnsupported(formatId: Int) {
+        error = "Tonformat $formatId wird nicht unterstützt"
+    }
+
+    fun reset() {
+        packets = 0
+        error = null
     }
 
     override fun create(sampleRate: Int, isStereo: Boolean, echoCanceler: Boolean, noiseSuppressor: Boolean) = true
 
     override fun start(getMicrophoneData: GetMicrophoneData) {
-        this.getMicrophoneData = getMicrophoneData
-        if (running) return
-        running = true
-        queue.clear()
-        worker = thread(name = "audio-decoder") { decodeLoop() }
+        consumer = getMicrophoneData
+        ensureWorker()
     }
 
     override fun stop() {
-        running = false
-        worker?.join(1000)
-        worker = null
-        getMicrophoneData = null
+        consumer = null
     }
 
     override fun release() {}
 
-    override fun isRunning(): Boolean = running
+    override fun isRunning(): Boolean = consumer != null
+
+    @Synchronized
+    private fun ensureWorker() {
+        if (worker?.isAlive == true) return
+        worker = thread(name = "audio-decoder", isDaemon = true) { decodeLoop() }
+    }
 
     private fun emit(pcm: ByteArray) {
+        val target = consumer ?: return
         var offset = 0
         while (offset < pcm.size) {
             val size = minOf(4096, pcm.size - offset)
             val chunk = if (muted) ByteArray(size) else pcm.copyOfRange(offset, offset + size)
-            getMicrophoneData?.inputPCMData(Frame(chunk, 0, size, TimeUtils.getCurrentTimeMicro()))
+            target.inputPCMData(Frame(chunk, 0, size, TimeUtils.getCurrentTimeMicro()))
             offset += size
         }
     }
 
+    private fun measure(pcm: ByteArray) {
+        var max = peak
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val sample = (pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xFF)
+            val value = if (sample < 0) -sample else sample
+            if (value > max) max = value
+            i += 8
+        }
+        peak = minOf(max, 32767)
+        lastDecoded = System.nanoTime()
+    }
+
+    private fun createTrack(): AudioTrack {
+        val minimum = AudioTrack.getMinBufferSize(
+            PcmConverter.OUTPUT_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(PcmConverter.OUTPUT_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+            )
+            .setBufferSizeInBytes(maxOf(minimum * 4, 32768))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        track.play()
+        return track
+    }
+
     private fun decodeLoop() {
         var codec: MediaCodec? = null
+        var track: AudioTrack? = null
         var sampleRate = PcmConverter.OUTPUT_RATE
         var channels = 2
         val info = MediaCodec.BufferInfo()
@@ -78,9 +157,8 @@ class CameraAudioSource : AudioSource() {
         var nextSilence = 0L
         val silence = ByteArray(4096)
         val silenceStep = 4096L / 4 * 1_000_000_000L / PcmConverter.OUTPUT_RATE
-        // Bei neu gestartetem Dekoder die vorhandene Konfiguration erneut anwenden
         configChanged = config != null
-        while (running) {
+        while (true) {
             try {
                 if (configChanged) {
                     configChanged = false
@@ -90,9 +168,14 @@ class CameraAudioSource : AudioSource() {
                         sampleRate = it.sampleRate
                         channels = it.channels
                         codec = createDecoder(it)
+                        error = null
                     }
                 }
-                val data = queue.poll(5, TimeUnit.MILLISECONDS)
+                if (!monitor && track != null) {
+                    track.release()
+                    track = null
+                }
+                val data = queue.poll(10, TimeUnit.MILLISECONDS)
                 val decoder = codec
                 if (data != null && decoder != null) {
                     val index = decoder.dequeueInputBuffer(10_000)
@@ -108,34 +191,40 @@ class CameraAudioSource : AudioSource() {
                             sampleRate = decoder.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             channels = decoder.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         } else if (out >= 0) {
-                            val pcm = ByteArray(info.size)
-                            decoder.getOutputBuffer(out)!!.apply { position(info.offset); get(pcm) }
+                            val raw = ByteArray(info.size)
+                            decoder.getOutputBuffer(out)!!.apply { position(info.offset); get(raw) }
                             decoder.releaseOutputBuffer(out, false)
-                            emit(PcmConverter.toStereo48k(pcm, sampleRate, channels))
+                            val pcm = PcmConverter.toStereo48k(raw, sampleRate, channels)
+                            measure(pcm)
+                            emit(pcm)
+                            if (monitor) {
+                                val player = track ?: createTrack().also { track = it }
+                                player.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING)
+                            }
                             lastAudio = System.nanoTime()
                         }
                         out = decoder.dequeueOutputBuffer(info, 0)
                     }
                 }
                 val now = System.nanoTime()
-                if (now - lastAudio > 500_000_000L) {
+                if (consumer != null && now - lastAudio > 500_000_000L) {
                     if (nextSilence < now - 200_000_000L) nextSilence = now
                     while (nextSilence <= now) {
                         emit(silence)
                         nextSilence += silenceStep
                     }
                 }
-            } catch (e: InterruptedException) {
-                break
             } catch (e: Exception) {
                 Log.e("CameraAudioSource", "Audio-Fehler", e)
+                error = "Ton-Fehler: ${e.message}"
                 runCatching { codec?.release() }
                 codec = null
-                runCatching { Thread.sleep(200) }
+                runCatching { track?.release() }
+                track = null
+                runCatching { Thread.sleep(500) }
                 configChanged = config != null
             }
         }
-        runCatching { codec?.release() }
     }
 
     private fun createDecoder(config: Flv.Audio.Config): MediaCodec {

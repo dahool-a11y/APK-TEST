@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Auf GitHub steigt die Versionsnummer mit jedem Build (Run-Nummer)
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.blumenthal.irlcam"
     compileSdk = 36
@@ -11,8 +14,23 @@ android {
         applicationId = "com.blumenthal.irlcam"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = buildNumber
+        versionName = "0.2.$buildNumber"
+    }
+    // Testschlüssel, liegt bewusst im Repo: jeder Build ist gleich signiert,
+    // damit Android Updates annimmt (derselbe wie beim Fahrtprofil).
+    signingConfigs {
+        create("shared") {
+            storeFile = file("shared-debug.keystore")
+            storePassword = "balltest123"
+            keyAlias = "balltest"
+            keyPassword = "balltest123"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
@@ -22,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.blumenthal.irlcam.dji.DjiDeviceState
+import com.blumenthal.irlcam.update.UpdateDialog
 
 class MainActivity : Activity() {
 
@@ -29,6 +32,15 @@ class MainActivity : Activity() {
     private lateinit var cameraButton: Button
     private lateinit var liveButton: Button
     private lateinit var muteButton: Button
+    private lateinit var monitorButton: Button
+    private lateinit var speakButton: Button
+    private val handler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            refresh()
+            handler.postDelayed(this, 400)
+        }
+    }
     private lateinit var chatPanel: LinearLayout
     private lateinit var chatText: TextView
     private lateinit var chatScroll: ScrollView
@@ -40,6 +52,7 @@ class MainActivity : Activity() {
         Engine.init(this)
         setContentView(buildLayout())
         requestPermissions()
+        if (savedInstanceState == null) UpdateDialog.check(this, silent = true)
     }
 
     private fun buildLayout(): View {
@@ -62,6 +75,8 @@ class MainActivity : Activity() {
         }
         liveButton = button("LIVE gehen") { toggleLive() }
         muteButton = button("Ton an") { Engine.muted = !Engine.muted }
+        monitorButton = button("Hören aus") { Engine.monitoring = !Engine.monitoring }
+        speakButton = button("Vorlesen aus") { Engine.speaking = !Engine.speaking }
         val chatButton = button("Chat") {
             chatPanel.visibility = if (chatPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
@@ -70,7 +85,14 @@ class MainActivity : Activity() {
         val left = column()
         left.addView(status)
         left.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        left.addView(row(this, cameraButton, liveButton, muteButton, chatButton, settingsButton))
+        val buttons = listOf(cameraButton, liveButton, muteButton, monitorButton, speakButton, chatButton, settingsButton)
+        buttons.forEach {
+            it.textSize = 12f
+            it.setPadding(dp(2), 0, dp(2), 0)
+            it.minWidth = 0
+            it.minimumWidth = 0
+        }
+        left.addView(row(this, *buttons.toTypedArray()))
 
         chatText = label("", 14f).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
         chatScroll = ScrollView(this).apply { addView(chatText) }
@@ -132,10 +154,13 @@ class MainActivity : Activity() {
         }
         val upload = if (Engine.uploadKbps > 0) " ${Engine.uploadKbps} kbps" else ""
         val temperature = Engine.phoneTemperature()?.let { "  |  Akku %.0f °C".format(it) } ?: ""
-        status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n${Engine.message}"
+        status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n" +
+            "Kameraton: ${Engine.audioStatus()}  ${Engine.message}"
         cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"
         liveButton.text = if (Engine.live) "Stop" else "LIVE gehen"
         muteButton.text = if (Engine.muted) "Ton AUS" else "Ton an"
+        monitorButton.text = if (Engine.monitoring) "Hören an" else "Hören aus"
+        speakButton.text = if (Engine.speaking) "Vorlesen an" else "Vorlesen aus"
     }
 
     private fun refreshChat() {
@@ -160,11 +185,12 @@ class MainActivity : Activity() {
         Engine.onChange = ::refresh
         Engine.onChatChange = ::refreshChat
         Engine.applySettings()
-        refresh()
+        handler.post(ticker)
         refreshChat()
     }
 
     override fun onPause() {
+        handler.removeCallbacks(ticker)
         Engine.onChange = null
         Engine.onChatChange = null
         super.onPause()

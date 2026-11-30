@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.SurfaceView
 import com.blumenthal.irlcam.chat.ChatMessage
+import com.blumenthal.irlcam.chat.ChatSpeaker
 import com.blumenthal.irlcam.chat.TwitchAuth
 import com.blumenthal.irlcam.chat.TwitchChat
 import com.blumenthal.irlcam.dji.DjiDevice
@@ -84,6 +85,49 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             changed()
         }
 
+    var monitoring: Boolean
+        get() = audio.monitor
+        set(value) {
+            audio.monitor = value
+            changed()
+        }
+
+    /** Kurzer Text zum Kameraton für die Statuszeile. */
+    fun audioStatus(): String {
+        if (!receiving) return "–"
+        audio.level?.let { level ->
+            // Wurzel, damit auch leiser Ton sichtbar ausschlägt
+            val bars = (Math.sqrt(level / 100.0) * 8).toInt().coerceIn(0, 8)
+            return "▮".repeat(bars) + "▯".repeat(8 - bars)
+        }
+        return audio.error ?: when {
+            audio.packets == 0L -> "Kamera sendet keinen Ton"
+            !audio.hasConfig -> "Pakete ohne Konfiguration (${audio.packets})"
+            else -> "nicht dekodierbar (${audio.format}, ${audio.packets} Pakete)"
+        }
+    }
+
+    // ---------- Vorlesen ----------
+
+    private var speaker: ChatSpeaker? = null
+
+    var speaking: Boolean
+        get() = settings.prefs.getBoolean("ttsEnabled", false)
+        set(value) {
+            settings.prefs.edit().putBoolean("ttsEnabled", value).apply()
+            updateSpeaker()
+            changed()
+        }
+
+    private fun updateSpeaker() {
+        if (speaking) {
+            if (speaker == null) speaker = ChatSpeaker(app)
+            speaker?.problem?.let { report(it) }
+        } else {
+            speaker?.stop()
+        }
+    }
+
     private val adapter = BitrateAdapter { total ->
         stream.setVideoBitrateOnFly((total - AUDIO_BITRATE).coerceAtLeast(500_000))
     }
@@ -101,6 +145,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         stream.getGlInterface().setForceRender(true, 15)
         initialized = true
         applySettings()
+        updateSpeaker()
         main.postDelayed(clockTick, 15_000)
     }
 
@@ -251,6 +296,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     // ---------- RTMP-Empfang (Hintergrund-Threads) ----------
 
     override fun onPublishStart() {
+        audio.reset()
         main.post {
             receiving = true
             report("Kamerabild kommt an")
@@ -282,7 +328,10 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         when (val parsed = Flv.parseAudio(data)) {
             is Flv.Audio.Config -> audio.onConfig(parsed)
             is Flv.Audio.Frame -> audio.onFrame(parsed.data)
-            Flv.Audio.Ignored -> Unit
+            Flv.Audio.Ignored -> {
+                val formatId = if (data.isEmpty()) 10 else (data[0].toInt() and 0xFF) shr 4
+                if (formatId != 10) audio.onUnsupported(formatId)
+            }
         }
     }
 
@@ -391,10 +440,16 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 override fun onMessage(message: ChatMessage) = onMain {
                     chatMessages.add(message)
                     while (chatMessages.size > 100) chatMessages.removeAt(0)
+                    if (speaking) speaker?.problem?.let { report(it) }
+                    // Eigene Nachrichten nicht vorlesen
+                    if (speaking && message.user != created.login) {
+                        speaker?.speak(message, settings.prefs.getBoolean("ttsNames", true))
+                    }
                     chatChanged()
                 }
 
                 override fun onDelete(messageId: String?, user: String?) = onMain {
+                    speaker?.stop() // Gelöschtes nicht weiter vorlesen
                     when {
                         messageId != null -> chatMessages.removeAll { it.id == messageId }
                         user != null -> chatMessages.removeAll { it.user == user }

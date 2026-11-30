@@ -22,12 +22,6 @@ jobs:
         with:
           gradle-version: 8.13
 
-      # Gleicher Debug-Schlüssel bei jedem Build, damit Updates ohne Neuinstallation gehen
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: irlcam-debug-keystore
-
       - name: Build debug APK
         run: |
           set -o pipefail
@@ -55,5 +49,5 @@ jobs:
           gh release delete irlcam --cleanup-tag --yes || true
           gh release create irlcam IRLCam.apk --target "$GITHUB_SHA" \
             --title "IRL Cam (Build ${{ github.run_number }})" \
-            --notes "Commit ${GITHUB_SHA::7}" \
+            --notes "versionCode=${{ github.run_number }} · Commit ${GITHUB_SHA::7}" \
             --prerelease --latest=false

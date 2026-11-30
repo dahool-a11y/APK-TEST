@@ -1,4 +1,4 @@
-# IRL Cam – Version 0.1
+# IRL Cam – Version 0.2
 
 Osmo Action 3 → (Hotspot) → Samsung S10 → (Mobilfunk) → Twitch, mit Chat und Overlays.
 
@@ -41,6 +41,12 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 ## 5. Overlays
 - Bild/Logo (PNG mit Transparenz), Textzeile, Uhrzeit, Chat. Position je Ecke wählbar.
 - Eigenes Design als Rahmen: PNG in 1280×720 anlegen, Bildbreite 100 %.
+
+## Ton, Vorlesen, Updates
+- Die Statuszeile zeigt den Pegel des Kameratons. "Hören" spielt ihn am Handy ab (nur mit Kopfhörer).
+- "Ton an/AUS" schaltet den Ton im Stream stumm.
+- "Vorlesen" liest neue Chatnachrichten vor. Befehle (!…) und bekannte Bots werden übersprungen.
+- Updates: Die App fragt beim Start nach, oder Setup → "Nach Update suchen".
 
 ## Wenn etwas hakt
 - Kein Bild: Steht unter der Statuszeile eine Meldung? Handy-IP im Setup prüfen.

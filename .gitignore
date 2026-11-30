@@ -5,3 +5,4 @@ local.properties
 .idea/
 *.keystore
 keystore.properties
+!app/shared-debug.keystore

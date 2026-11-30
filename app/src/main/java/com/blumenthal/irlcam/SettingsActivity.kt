@@ -27,6 +27,8 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Toast
 import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.update.UpdateDialog
+import com.blumenthal.irlcam.update.Updater
 import kotlin.concurrent.thread
 
 class SettingsActivity : Activity() {
@@ -80,6 +82,13 @@ class SettingsActivity : Activity() {
                 build()
             })
         }
+
+        check("ttsNames", "Beim Vorlesen den Namen nennen", true)
+        list.addView(label("Vorlesen schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
+
+        section("App-Update")
+        list.addView(label("Installiert: Version ${Updater.installedVersionName(this)}"))
+        list.addView(button("Nach Update suchen") { UpdateDialog.check(this, silent = false) })
 
         section("Overlays (werden mitgesendet)")
         check("logoEnabled", "Bild/Logo")
