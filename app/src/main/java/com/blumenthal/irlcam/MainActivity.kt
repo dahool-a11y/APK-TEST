@@ -289,6 +289,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Engine.keepAlive()
         Engine.onChange = ::refresh
         Engine.onChatChange = ::refreshChat
         Engine.applySettings()

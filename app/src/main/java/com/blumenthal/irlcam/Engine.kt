@@ -215,6 +215,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         stream = GenericStream(app, this, video, audio)
         // Bleibt die Kamera kurz weg, wird das letzte Bild weiter gesendet
         stream.getGlInterface().setForceRender(true, 15)
+        audio.shiftMs = { video.decodeDelayMs + settings.audioOffsetMs }
         initialized = true
         applySettings()
         updateSpeaker()
@@ -237,7 +238,9 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             if (receiving) {
                 Log.i("IRLCam", text)
                 // Alle 30 s eine Übersicht ins Protokoll
-                if (++reportCount % 6 == 0) EventLog.add("Puffer ${settings.bufferMs} ms · $text")
+                if (++reportCount % 6 == 0) {
+                    EventLog.add("Puffer ${settings.bufferMs} ms · Bild-Dekoder ${video.decodeDelayMs} ms · Ton-Versatz ${settings.audioOffsetMs} ms · $text")
+                }
             }
             changed()
             main.postDelayed(this, 5_000)
@@ -660,8 +663,43 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         return if (value > 0) value / 10f else null
     }
 
-    private fun keepAlive() {
-        if (live || server != null) KeepAliveService.start(app) else KeepAliveService.stop(app)
+    /** Hält die App auch bei ausgeschaltetem Bildschirm am Laufen, bis sie beendet wird. */
+    fun keepAlive() {
+        if (!quitting) KeepAliveService.start(app)
+    }
+
+    // ---------- Beenden ----------
+
+    var quitting = false
+        private set
+
+    /** Stoppt Stream, Kamera, Chat und Dienst und ruft dann [done] auf. */
+    fun shutdown(done: () -> Unit) {
+        if (quitting) return
+        quitting = true
+        EventLog.add("App wird beendet")
+        runCatching { stopLive() }
+        runCatching { camera?.stopLiveStream() }
+        speaker?.stop()
+        monitoring = false
+        chat?.stop()
+        chat = null
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        val finish = object : Runnable {
+            override fun run() {
+                val cameraBusy = camera != null && cameraState != DjiDeviceState.IDLE
+                // Der Kamera etwas Zeit zum Stoppen geben, höchstens 5 s
+                if (cameraBusy && SystemClock.elapsedRealtime() < deadline) {
+                    main.postDelayed(this, 200)
+                    return
+                }
+                runCatching { server?.stop() }
+                server = null
+                KeepAliveService.stop(app)
+                done()
+            }
+        }
+        main.postDelayed(finish, 800)
     }
 
     private fun report(text: String) {

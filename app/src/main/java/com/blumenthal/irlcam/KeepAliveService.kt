@@ -14,7 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 
-/** Hält die App wach, solange Kamera-Empfang oder Stream laufen. */
+/** Hält die App wach (auch bei ausgeschaltetem Bildschirm), bis sie im Setup beendet wird. */
 class KeepAliveService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -43,13 +43,19 @@ class KeepAliveService : Service() {
         }
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "irlcam:stream")
-            .apply { acquire(12 * 60 * 60 * 1000L) }
+            .apply {
+                setReferenceCounted(false)
+                acquire(WAKE_LIMIT)
+            }
         wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "irlcam:wifi")
             .apply { acquire() }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        wakeLock?.acquire(WAKE_LIMIT) // Frist neu beginnen
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -59,6 +65,7 @@ class KeepAliveService : Service() {
 
     companion object {
         private const val CHANNEL = "stream"
+        private const val WAKE_LIMIT = 12 * 60 * 60 * 1000L
 
         fun start(context: Context) {
             runCatching { context.startForegroundService(Intent(context, KeepAliveService::class.java)) }

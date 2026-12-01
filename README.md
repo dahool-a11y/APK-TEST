@@ -54,6 +54,15 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 
 Handy hochkant halten: oben ein kleines Kamerabild mit Kurzstatus, darunter nur der Chat. Zum Bedienen wieder quer drehen. Der Stream selbst bleibt immer im Querformat.
 
+## Beenden und Standby
+- Die App läuft auch bei ausgeschaltetem Bildschirm weiter (Benachrichtigung "IRL Cam ist aktiv"). Das braucht Akku.
+- Ganz beenden: Setup → unten "App beenden".
+- Samsung: Einstellungen → Apps → IRL Cam 2 → Akku → "Nicht eingeschränkt", sonst legt das System sie evtl. schlafen.
+
+## Ton und Bild
+- Die App verzögert den Ton automatisch um die Zeit, die das Bild zum Dekodieren braucht.
+- Passt es noch nicht: Setup → Kamera → "Ton-Versatz in ms". Früher als empfangen geht nur im Rahmen des Puffers.
+
 ## Gegen Ruckeln
 - Fehlersuche: Setup → Kamera → "Messwerte zum Kamerabild anzeigen". Die Zeilen (alle 5 s neu) zeigen,
   ob schon der Empfang stockt, die Zeitstempel der Kamera springen oder erst die Ausgabe hakt.

@@ -1,5 +1,7 @@
 package com.blumenthal.irlcam
 
+import android.os.Process
+import android.app.ActivityManager
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -67,6 +69,7 @@ class SettingsActivity : Activity() {
 
         field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
         field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
+        field("audioOffset", "Ton-Versatz in ms (Ton kommt zu früh: z. B. 150; zu spät: -150)", signed = true)
         check("diagnostics", "Messwerte zum Kamerabild anzeigen (Fehlersuche)")
         section("Twitch")
         field("streamKey", "Stream-Key", secret = true)
@@ -119,8 +122,30 @@ class SettingsActivity : Activity() {
             toast("${EventLog.size()} Einträge kopiert. Jetzt in den Chat einfügen.")
         })
 
+        section("App")
+        list.addView(button("App beenden") { confirmQuit() }.apply { tint(RED) })
+        list.addView(label("Ohne Beenden läuft die App auch bei ausgeschaltetem Bildschirm weiter.", 12f, Color.LTGRAY))
+
         section("Info")
         list.addView(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))
+    }
+
+    private fun confirmQuit() {
+        val warning = if (Engine.live) "Der Stream läuft noch und wird beendet." else "Kamera, Chat und Vorlesen werden gestoppt."
+        AlertDialog.Builder(this)
+            .setTitle("App beenden?")
+            .setMessage(warning)
+            .setPositiveButton("Beenden") { _, _ ->
+                toast("Wird beendet …")
+                val tasks = getSystemService(ActivityManager::class.java)
+                Engine.shutdown {
+                    tasks.appTasks.forEach { it.finishAndRemoveTask() }
+                    // Prozess beenden, damit wirklich nichts weiterläuft
+                    Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 500)
+                }
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
     }
 
     private fun section(title: String) {
@@ -133,7 +158,8 @@ class SettingsActivity : Activity() {
         default: String = "",
         secret: Boolean = false,
         numeric: Boolean = false,
-        multiline: Boolean = false
+        multiline: Boolean = false,
+        signed: Boolean = false
     ) {
         list.addView(label(title, 12f, Color.LTGRAY))
         list.addView(EditText(this).apply {
@@ -141,6 +167,7 @@ class SettingsActivity : Activity() {
             setTextColor(Color.WHITE)
             inputType = when {
                 multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                signed -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
                 numeric -> InputType.TYPE_CLASS_NUMBER
                 secret -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS

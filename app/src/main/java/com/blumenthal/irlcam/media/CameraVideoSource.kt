@@ -22,6 +22,10 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     private val queue = LinkedBlockingQueue<Timed>()
     @Volatile private var config: Flv.Video.Config? = null
     @Volatile private var configChanged = false
+
+    /** So lange behält der Dekoder ein Bild (geglättet). Um diese Zeit muss der Ton warten. */
+    @Volatile var decodeDelayMs = 0
+        private set
     @Volatile private var running = false
     private var worker: Thread? = null
 
@@ -91,6 +95,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         var skipped = 0
         var maxWait = 0L
         var noInput = 0
+        var smoothed = -1f
         while (running) {
             try {
                 if (configChanged) {
@@ -135,6 +140,13 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                         codec.releaseOutputBuffer(out, true)
                         diagnostics.onRender()
                         val now = System.nanoTime()
+                        // Die Eingabezeit steckt im Zeitstempel (siehe queueInputBuffer)
+                        val delay = ((now / 1000 - info.presentationTimeUs) / 1000).toInt()
+                        if (delay in 0..1000) {
+                            smoothed = if (smoothed < 0) delay.toFloat() else smoothed + (delay - smoothed) * 0.05f
+                            // Nur spürbare Änderungen übernehmen, sonst ruckelt der Ton
+                            if (kotlin.math.abs(smoothed - decodeDelayMs) > 30) decodeDelayMs = smoothed.toInt()
+                        }
                         val gap = (now - lastOutput) / 1_000_000
                         if (lastOutput != 0L && gap > 250) {
                             EventLog.add(

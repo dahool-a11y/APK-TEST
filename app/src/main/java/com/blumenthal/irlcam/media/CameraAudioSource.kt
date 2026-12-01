@@ -32,6 +32,9 @@ class CameraAudioSource : AudioSource() {
     @Volatile var muted = false
     @Volatile var monitor = false
 
+    /** Zusätzliche Verzögerung, damit der Ton zum (später fertigen) Bild passt. */
+    @Volatile var shiftMs: () -> Int = { 0 }
+
     // Diagnose für die Oberfläche
     @Volatile var packets = 0L
         private set
@@ -146,7 +149,8 @@ class CameraAudioSource : AudioSource() {
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minimum * 4, 32768))
+            // Klein halten (ca. 80 ms), sonst hinkt das Mithören dem Bild nach
+            .setBufferSizeInBytes(maxOf(minimum, 15360))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         track.play()
@@ -184,9 +188,10 @@ class CameraAudioSource : AudioSource() {
                     track = null
                 }
                 if (pending == null) pending = queue.poll(10, TimeUnit.MILLISECONDS)
-                else if (pending.due > System.nanoTime()) Thread.sleep(2)
+                val shift = shiftMs() * 1_000_000L
+                if (pending != null && pending.due + shift > System.nanoTime()) Thread.sleep(2)
                 val decoder = codec
-                val data = pending?.takeIf { it.due <= System.nanoTime() }?.data
+                val data = pending?.takeIf { it.due + shift <= System.nanoTime() }?.data
                 if (decoder == null) pending = null
                 if (data != null && decoder != null) {
                     val index = decoder.dequeueInputBuffer(10_000)
