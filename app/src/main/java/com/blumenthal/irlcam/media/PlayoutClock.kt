@@ -10,6 +10,7 @@ class PlayoutClock(private val log: (String) -> Unit = {}) {
 
     private var offset: Long? = null // lokale Zeit minus Kamerazeit (ns)
     private var usedDelay = -1
+    private var lateSince = 0L
     private var windowStart = 0L
     private var minMargin = Long.MAX_VALUE
 
@@ -24,23 +25,31 @@ class PlayoutClock(private val log: (String) -> Unit = {}) {
         val timestamp = timestampMs * MS
         val delay = delayMs * MS
         var current = offset
-        // Erstes Paket, neue Puffer-Einstellung oder Zeitsprung: neu ausrichten
+        // Nach einem Funkloch kommen die Pakete gebündelt und verspätet an: Sie werden sofort
+        // ausgegeben. Neu ausgerichtet wird erst, wenn die Verspätung anhält.
+        var jumped = false
         if (current != null && usedDelay == delayMs) {
             val margin = (timestamp + current - now) / MS
-            if (margin < -2000 || margin > delayMs + 3000) log("Uhr neu ausgerichtet (Abweichung $margin ms)")
+            if (margin >= -2000) lateSince = 0 else if (lateSince == 0L) lateSince = now
+            jumped = margin > delayMs + 3000 || (lateSince != 0L && now - lateSince > 3000 * MS)
+            if (jumped) log("Uhr neu ausgerichtet (Abweichung $margin ms)")
         }
-        if (current == null || usedDelay != delayMs || timestamp + current - now < -2000 * MS || timestamp + current - now > delay + 3000 * MS) {
+        // Erstes Paket, neue Puffer-Einstellung oder Zeitsprung: neu ausrichten
+        if (current == null || usedDelay != delayMs || jumped) {
             current = now - timestamp + delay
             usedDelay = delayMs
+            lateSince = 0
             windowStart = now
             minMargin = Long.MAX_VALUE
         }
         val due = timestamp + current
-        minMargin = minOf(minMargin, due - now)
+        // Nachzügler aus einem Funkloch zählen nicht, sonst wüchse die Verzögerung
+        if (due - now > -300 * MS) minMargin = minOf(minMargin, due - now)
         // Alle 5 s nachregeln (Kamera- und Handy-Uhr laufen nie exakt gleich)
         if (now - windowStart >= 5000 * MS) {
             var shift = 0L
-            if (minMargin < 0) shift = minOf(-minMargin, 100 * MS)
+            if (minMargin == Long.MAX_VALUE) shift = 0L
+            else if (minMargin < 0) shift = minOf(-minMargin, 100 * MS)
             else if (minMargin > delay + 100 * MS) shift = -(minMargin - delay) / 2
             current += shift
             if (shift / MS > 20 || shift / MS < -20) log("Uhr nachgeregelt um ${shift / MS} ms")
