@@ -31,6 +31,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
      */
     fun onConfig(value: Flv.Video.Config) {
         if (value.sameAs(config)) return
+        if (config != null) EventLog.add("Dekoder neu: Kopfdaten haben sich geändert")
         config = value
         queue.clear()
         configChanged = true
@@ -47,6 +48,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         if (!running) return
         // Hinkt der Dekoder stark hinterher: verwerfen statt Verzögerung aufbauen
         if (queue.size > 150) {
+            EventLog.add("Bild-Warteschlange voll, verworfen")
             queue.clear()
             configChanged = true
         }
@@ -83,6 +85,12 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         var needKeyFrame = true
         var pending: Timed? = null
         val info = MediaCodec.BufferInfo()
+        // Für das Protokoll: Was geschah während einer Lücke in der Ausgabe?
+        var lastOutput = 0L
+        var fed = 0
+        var skipped = 0
+        var maxWait = 0L
+        var noInput = 0
         while (running) {
             try {
                 if (configChanged) {
@@ -103,8 +111,10 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                 if (pending == null) pending = queue.poll(5, TimeUnit.MILLISECONDS)
                 val next = pending
                 val frame = next?.frame
+                if (next != null) maxWait = maxOf(maxWait, next.due - System.nanoTime())
                 if (frame != null && needKeyFrame && !frame.keyFrame) {
                     pending = null
+                    skipped++
                 } else if (next != null && next.due > System.nanoTime()) {
                     Thread.sleep(2) // noch nicht an der Reihe
                 } else if (frame != null) {
@@ -114,6 +124,9 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                         codec.queueInputBuffer(index, 0, frame.data.size, System.nanoTime() / 1000, 0)
                         needKeyFrame = false
                         pending = null
+                        fed++
+                    } else {
+                        noInput++
                     }
                 }
                 var out = codec.dequeueOutputBuffer(info, 0)
@@ -121,6 +134,19 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                     if (out >= 0) {
                         codec.releaseOutputBuffer(out, true)
                         diagnostics.onRender()
+                        val now = System.nanoTime()
+                        val gap = (now - lastOutput) / 1_000_000
+                        if (lastOutput != 0L && gap > 250) {
+                            EventLog.add(
+                                "Ausgabe-Lücke $gap ms: an Dekoder $fed, übersprungen $skipped, " +
+                                    "Dekoder voll $noInput x, längste Wartezeit ${maxWait / 1_000_000} ms, wartend ${queue.size}"
+                            )
+                        }
+                        lastOutput = now
+                        fed = 0
+                        skipped = 0
+                        noInput = 0
+                        maxWait = 0
                     }
                     out = codec.dequeueOutputBuffer(info, 0)
                 }
@@ -128,6 +154,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                 break
             } catch (e: Exception) {
                 Log.e("CameraVideoSource", "Dekoder-Fehler, starte neu", e)
+                EventLog.add("Dekoder-Fehler: ${e.javaClass.simpleName} ${e.message}")
                 runCatching { codec?.release() }
                 codec = null
                 pending = null

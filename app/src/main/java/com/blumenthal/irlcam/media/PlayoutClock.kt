@@ -5,7 +5,7 @@ package com.blumenthal.irlcam.media
  * seines Kamera-Zeitstempels einen Ausgabezeitpunkt, um [delayMs] verzögert.
  * Bild und Ton nutzen dieselbe Uhr und bleiben dadurch synchron.
  */
-class PlayoutClock {
+class PlayoutClock(private val log: (String) -> Unit = {}) {
     @Volatile var delayMs = 500
 
     private var offset: Long? = null // lokale Zeit minus Kamerazeit (ns)
@@ -25,6 +25,10 @@ class PlayoutClock {
         val delay = delayMs * MS
         var current = offset
         // Erstes Paket, neue Puffer-Einstellung oder Zeitsprung: neu ausrichten
+        if (current != null && usedDelay == delayMs) {
+            val margin = (timestamp + current - now) / MS
+            if (margin < -2000 || margin > delayMs + 3000) log("Uhr neu ausgerichtet (Abweichung $margin ms)")
+        }
         if (current == null || usedDelay != delayMs || timestamp + current - now < -2000 * MS || timestamp + current - now > delay + 3000 * MS) {
             current = now - timestamp + delay
             usedDelay = delayMs
@@ -35,8 +39,11 @@ class PlayoutClock {
         minMargin = minOf(minMargin, due - now)
         // Alle 5 s nachregeln (Kamera- und Handy-Uhr laufen nie exakt gleich)
         if (now - windowStart >= 5000 * MS) {
-            if (minMargin < 0) current += minOf(-minMargin, 100 * MS)
-            else if (minMargin > delay + 100 * MS) current -= (minMargin - delay) / 2
+            var shift = 0L
+            if (minMargin < 0) shift = minOf(-minMargin, 100 * MS)
+            else if (minMargin > delay + 100 * MS) shift = -(minMargin - delay) / 2
+            current += shift
+            if (shift / MS > 20 || shift / MS < -20) log("Uhr nachgeregelt um ${shift / MS} ms")
             windowStart = now
             minMargin = Long.MAX_VALUE
         }

@@ -26,6 +26,7 @@ import com.blumenthal.irlcam.dji.SettingsDjiDeviceResolution
 import com.blumenthal.irlcam.media.CameraAudioSource
 import com.blumenthal.irlcam.media.CameraVideoSource
 import com.blumenthal.irlcam.media.Diagnostics
+import com.blumenthal.irlcam.media.EventLog
 import com.blumenthal.irlcam.media.PcmConverter
 import com.blumenthal.irlcam.media.PlayoutClock
 import com.blumenthal.irlcam.overlay.OverlayRenderer
@@ -56,10 +57,10 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private lateinit var overlay: OverlayRenderer
     private val main = Handler(Looper.getMainLooper())
 
-    private val diagnostics = Diagnostics()
+    private val diagnostics = Diagnostics(EventLog::add)
     private val video = CameraVideoSource(diagnostics)
     private val audio = CameraAudioSource()
-    private val clock = PlayoutClock()
+    private val clock = PlayoutClock(EventLog::add)
     private var server: RtmpServer? = null
     private var camera: DjiDevice? = null
     private var chat: TwitchChat? = null
@@ -227,12 +228,17 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     var diagnosticsText = ""
         private set
+    private var reportCount = 0
 
     private val diagnosticsTick = object : Runnable {
         override fun run() {
             val text = diagnostics.report()
             diagnosticsText = if (receiving) text else ""
-            if (receiving) Log.i("IRLCam", text)
+            if (receiving) {
+                Log.i("IRLCam", text)
+                // Alle 30 s eine Übersicht ins Protokoll
+                if (++reportCount % 6 == 0) EventLog.add("Puffer ${settings.bufferMs} ms · $text")
+            }
             changed()
             main.postDelayed(this, 5_000)
         }
@@ -584,6 +590,8 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                     chatChanged()
                 }
 
+                override fun onLog(text: String) = EventLog.add(text)
+
                 override fun onStatus(text: String) = onMain {
                     chatStatus = text
                     onChatChange?.invoke()
@@ -657,6 +665,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private fun report(text: String) {
+        if ("rtmp" !in text) EventLog.add(text) // Adressen enthalten Schlüssel
         message = text
         changed()
     }

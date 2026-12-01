@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -26,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Toast
+import com.blumenthal.irlcam.media.EventLog
 import com.blumenthal.irlcam.overlay.OverlayRenderer
 import com.blumenthal.irlcam.overlay.Variables
 import kotlin.concurrent.thread
@@ -107,6 +110,14 @@ class SettingsActivity : Activity() {
         position("clockPosition", 1)
         check("chatOverlay", "Chat im Stream anzeigen")
         position("chatPosition", 3)
+
+        section("Fehlersuche")
+        list.addView(button("Protokoll kopieren") {
+            val version = packageManager.getPackageInfo(packageName, 0).versionName
+            val text = "IRL Cam $version, Puffer ${settings.bufferMs} ms, ${if (settings.fullHd) "1080p" else "720p"}\n${EventLog.text()}"
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("IRL Cam", text))
+            toast("${EventLog.size()} Einträge kopiert. Jetzt in den Chat einfügen.")
+        })
 
         section("Info")
         list.addView(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))

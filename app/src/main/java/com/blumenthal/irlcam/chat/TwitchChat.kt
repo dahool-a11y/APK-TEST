@@ -26,6 +26,7 @@ class TwitchChat(
         fun onMessage(message: ChatMessage)
         fun onDelete(messageId: String?, user: String?) // beides null = Chat geleert
         fun onStatus(text: String)
+        fun onLog(text: String) {}
     }
 
     @Volatile private var running = false
@@ -51,6 +52,7 @@ class TwitchChat(
                 try {
                     session { joined = true }
                 } catch (e: Exception) {
+                    if (running) listener.onLog("Chat getrennt: ${e.javaClass.simpleName} ${e.message}")
                     if (running) listener.onStatus("Chat getrennt, verbinde neu …")
                 }
                 writer = null
@@ -71,7 +73,10 @@ class TwitchChat(
                 Thread.sleep(pingAfterMs / 4)
                 val current = socket ?: continue
                 val silent = (System.nanoTime() - lastReceived) / 1_000_000
-                if (silent > deadAfterMs) runCatching { current.close() }
+                if (silent > deadAfterMs) {
+                    if (!current.isClosed) listener.onLog("Chat: keine Antwort seit ${silent / 1000} s")
+                    runCatching { current.close() }
+                }
                 else if (silent > pingAfterMs) runCatching { send("PING :irlcam") }
             }
         }
@@ -79,6 +84,7 @@ class TwitchChat(
 
     /** Nach einem Netzwechsel: alte Verbindung verwerfen und sofort neu aufbauen. */
     fun reconnectNow() {
+        listener.onLog("Chat: Netzwechsel, verbinde neu")
         synchronized(wake) {
             wakeRequested = true
             wake.notifyAll()

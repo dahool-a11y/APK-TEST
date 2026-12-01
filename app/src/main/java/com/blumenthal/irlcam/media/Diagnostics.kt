@@ -1,15 +1,11 @@
 package com.blumenthal.irlcam.media
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
 /**
  * Misst, wo das Kamerabild stockt: beim Empfang, in den Zeitstempeln der
  * Kamera oder bei der Ausgabe. [report] fasst den Abschnitt seit dem letzten
  * Aufruf zusammen.
  */
-class Diagnostics {
+class Diagnostics(private val log: (String) -> Unit = {}) {
     private var start = 0L
     private var arrived = 0
     private var rendered = 0
@@ -28,10 +24,6 @@ class Diagnostics {
     // Aussetzer bleiben stehen, damit man sie in Ruhe ablesen kann
     private var dropCount = 0
     private var dropStart = 0L
-    private var dropClock = 0L
-    private var dropVideo = 0L
-    private var dropAudio = 0L
-    private var dropRender = 0L
     private var lastAudio = 0L
 
     @Synchronized
@@ -53,24 +45,20 @@ class Diagnostics {
     }
 
     @Synchronized
-    fun onAudio(now: Long = System.nanoTime(), clock: Long = System.currentTimeMillis()) {
-        if (lastAudio != 0L && now - lastAudio > DROP) drop(now, clock, audio = now - lastAudio)
+    fun onAudio(now: Long = System.nanoTime()) {
+        if (lastAudio != 0L && now - lastAudio > DROP) drop(now, audio = now - lastAudio)
         lastAudio = now
     }
 
-    private fun drop(now: Long, clock: Long, video: Long = 0, audio: Long = 0, render: Long = 0) {
+    private fun drop(now: Long, video: Long = 0, audio: Long = 0, render: Long = 0) {
         // Was innerhalb von 3 s passiert, gehört zum selben Aussetzer
         if (dropCount == 0 || now - dropStart > 3_000_000_000L) {
             dropCount++
             dropStart = now
-            dropClock = clock
-            dropVideo = 0
-            dropAudio = 0
-            dropRender = 0
         }
-        dropVideo = maxOf(dropVideo, video / 1_000_000)
-        dropAudio = maxOf(dropAudio, audio / 1_000_000)
-        dropRender = maxOf(dropRender, render / 1_000_000)
+        if (video > 0) log("Bild-Eingang ${video / 1_000_000} ms Pause")
+        if (audio > 0) log("Ton-Eingang ${audio / 1_000_000} ms Pause")
+        if (render > 0) log("Ausgabe ${render / 1_000_000} ms Pause")
     }
 
     @Synchronized
@@ -78,16 +66,16 @@ class Diagnostics {
         timestampMs: Long,
         keyFrame: Boolean,
         due: Long,
-        now: Long = System.nanoTime(),
-        clock: Long = System.currentTimeMillis()
+        now: Long = System.nanoTime()
     ) {
-        if (lastArrival != 0L && now - lastArrival > DROP) drop(now, clock, video = now - lastArrival)
+        if (lastArrival != 0L && now - lastArrival > DROP) drop(now, video = now - lastArrival)
         arrived++
         if (due < now) late++
         if (lastArrival != 0L) maxArrivalGap = maxOf(maxArrivalGap, now - lastArrival)
         lastArrival = now
         lastStamp?.let {
             val step = timestampMs - it
+            if (step > 200 || step < 0) log("Zeitsprung im Bild: $step ms")
             maxStamp = maxOf(maxStamp, step)
             if (step <= 2) equalStamps++
         }
@@ -104,8 +92,8 @@ class Diagnostics {
     }
 
     @Synchronized
-    fun onRender(now: Long = System.nanoTime(), clock: Long = System.currentTimeMillis()) {
-        if (lastRender != 0L && now - lastRender > DROP) drop(now, clock, render = now - lastRender)
+    fun onRender(now: Long = System.nanoTime()) {
+        if (lastRender != 0L && now - lastRender > DROP) drop(now, render = now - lastRender)
         rendered++
         if (lastRender != 0L) maxRenderGap = maxOf(maxRenderGap, now - lastRender)
         lastRender = now
@@ -121,8 +109,7 @@ class Diagnostics {
             )
         clear(now)
         if (dropCount == 0) return text
-        val time = SimpleDateFormat("HH:mm:ss", Locale.GERMANY).format(Date(dropClock))
-        return "$text\nAussetzer: $dropCount, zuletzt $time (Bild-Eingang $dropVideo ms, Ton-Eingang $dropAudio ms, Ausgabe $dropRender ms)"
+        return "$text\nAussetzer: $dropCount (Details: Setup → Protokoll kopieren)"
     }
 
     private fun clear(now: Long) {

@@ -57,6 +57,7 @@ Handy hochkant halten: oben ein kleines Kamerabild mit Kurzstatus, darunter nur 
 ## Gegen Ruckeln
 - Fehlersuche: Setup → Kamera → "Messwerte zum Kamerabild anzeigen". Die Zeilen (alle 5 s neu) zeigen,
   ob schon der Empfang stockt, die Zeitstempel der Kamera springen oder erst die Ausgabe hakt.
+- Setup → Fehlersuche → "Protokoll kopieren": Aussetzer mit Details als Text (ohne Schlüssel und Passwörter).
 - Der Chat verbindet sich nach Funklöchern selbst neu; Nachrichten aus der Lücke fehlen dann.
 - Setup: Puffer auf 800–1000 ms erhöhen, Kamera-Bitrate auf 3000.
 - Hotspot möglichst auf 5 GHz, Kamera nah am Handy.
