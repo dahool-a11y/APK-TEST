@@ -11,7 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableStringBuilder
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.SurfaceHolder
@@ -61,6 +63,8 @@ class MainActivity : Activity() {
     private lateinit var portraitStatus: TextView
     private lateinit var portraitLevel: LevelBar
     private var chatWanted = true
+    private var statusLines = 0
+    private var silentSince = 0L
     private var portrait = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +77,10 @@ class MainActivity : Activity() {
     }
 
     private fun buildLayout(): View {
-        status = label("", 13f).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        status = label("", 13f).apply {
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            ellipsize = TextUtils.TruncateAt.END
+        }
 
         preview = PreviewView(this)
         preview.holder.addCallback(object : SurfaceHolder.Callback {
@@ -239,7 +246,16 @@ class MainActivity : Activity() {
         portraitLevel.level = level
         val live = if (Engine.live) "● ${Engine.liveStatus}$upload" else "offline"
         portraitStatus.text = "$live\nKamera: $camera" + if (Engine.muted) "\nMikrofon AUS" else ""
-        val problem = if (Engine.receiving && level == null) "${Engine.audioProblem()}  " else ""
+        // Erst warnen, wenn länger kein Ton kommt; kurze Aussetzer nicht
+        val now = SystemClock.elapsedRealtime()
+        if (!Engine.receiving || level != null) silentSince = 0 else if (silentSince == 0L) silentSince = now
+        val problem = if (silentSince != 0L && now - silentSince > 5_000) "${Engine.audioProblem()}  " else ""
+        // Feste Höhe, damit sich das Vorschaubild nie verschiebt
+        val lines = if (Engine.settings.showDiagnostics) 6 else 2
+        if (lines != statusLines) {
+            statusLines = lines
+            status.setLines(lines)
+        }
         val measured = if (Engine.settings.showDiagnostics && Engine.diagnosticsText.isNotEmpty()) "\n${Engine.diagnosticsText}" else ""
         status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}$measured"
         cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"

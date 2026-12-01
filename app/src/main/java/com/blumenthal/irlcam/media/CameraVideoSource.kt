@@ -60,6 +60,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         if (running) return
         running = true
         queue.clear()
+        diagnostics.renderRestarted()
         val surface = Surface(surfaceTexture)
         worker = thread(name = "video-decoder") { decodeLoop(surface) }
     }

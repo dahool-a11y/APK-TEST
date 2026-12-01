@@ -446,7 +446,10 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     override fun onAudio(data: ByteArray, timestampMs: Long) {
         when (val parsed = Flv.parseAudio(data)) {
             is Flv.Audio.Config -> audio.onConfig(parsed)
-            is Flv.Audio.Frame -> audio.onFrame(parsed.data, clock.schedule(timestampMs))
+            is Flv.Audio.Frame -> {
+                diagnostics.onAudio()
+                audio.onFrame(parsed.data, clock.schedule(timestampMs))
+            }
             Flv.Audio.Ignored -> {
                 val formatId = if (data.isEmpty()) 10 else (data[0].toInt() and 0xFF) shr 4
                 if (formatId != 10) audio.onUnsupported(formatId)
