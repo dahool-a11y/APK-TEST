@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -41,12 +43,30 @@ class PreviewView(context: Context) : SurfaceView(context) {
     }
 }
 
+val GREEN = Color.rgb(35, 134, 54)
+val GREY = Color.rgb(63, 63, 70)
+val RED = Color.rgb(207, 34, 46)
+
+fun View.tint(color: Int) {
+    if (backgroundTintList?.defaultColor != color) backgroundTintList = ColorStateList.valueOf(color)
+}
+
 /** Grün = Funktion ist eingeschaltet. */
 fun Button.setActive(active: Boolean) {
-    val color = if (active) Color.rgb(35, 134, 54) else Color.rgb(63, 63, 70)
-    if (backgroundTintList?.defaultColor != color) backgroundTintList = ColorStateList.valueOf(color)
+    tint(if (active) GREEN else GREY)
     setTextColor(Color.WHITE)
 }
+
+/** Knopf mit Symbol, sieht sonst aus wie die Textknöpfe. */
+fun Context.iconButton(icon: Int, description: String, action: () -> Unit) =
+    ImageButton(this, null, android.R.attr.buttonStyle).apply {
+        setImageResource(icon)
+        contentDescription = description
+        scaleType = ImageView.ScaleType.CENTER
+        setPadding(0, 0, 0, 0)
+        minimumWidth = 0
+        setOnClickListener { action() }
+    }
 
 /** Schmaler Pegelbalken für den Kameraton. */
 class LevelBar(context: Context) : View(context) {

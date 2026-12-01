@@ -27,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Toast
 import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.overlay.Variables
 import kotlin.concurrent.thread
 
 class SettingsActivity : Activity() {
@@ -63,13 +64,6 @@ class SettingsActivity : Activity() {
 
         field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
         field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
-        list.addView(CheckBox(this).apply {
-            text = "Kameraton am Handy mithören (nur mit Kopfhörer)"
-            setTextColor(Color.WHITE)
-            isChecked = Engine.monitoring
-            setOnCheckedChangeListener { _, value -> Engine.monitoring = value }
-        })
-
         section("Twitch")
         field("streamKey", "Stream-Key", secret = true)
         check("testMode", "Testmodus (nicht öffentlich)", true)
@@ -78,7 +72,7 @@ class SettingsActivity : Activity() {
 
         section("Chat")
         field("channel", "Kanalname")
-        field("clientId", "Client-ID (nur zum Selbstschreiben)")
+        field("clientId", "Client-ID (zum Selbstschreiben und für Zuschauer/Follower/Abos)")
         val login = settings.prefs.getString("chatLogin", null)
         if (login == null) {
             list.addView(button("Bei Twitch anmelden") { login() })
@@ -104,8 +98,9 @@ class SettingsActivity : Activity() {
         })
         field("logoWidth", "Bildbreite in % (5–100; 100 = Vollbild-Rahmen)", "15", numeric = true)
         position("logoPosition", 2)
-        check("textEnabled", "Textzeile")
-        field("text", "Text")
+        check("textEnabled", "Texteinblendung")
+        field("text", "Text (bis zu 6 Zeilen, Variablen siehe unten)", multiline = true)
+        variableLegend()
         position("textPosition", 0)
         check("clockEnabled", "Uhrzeit")
         position("clockPosition", 1)
@@ -120,12 +115,20 @@ class SettingsActivity : Activity() {
         list.addView(label(title, 18f, Color.rgb(169, 112, 255)).apply { setPadding(0, dp(18), 0, dp(6)) })
     }
 
-    private fun field(key: String, title: String, default: String = "", secret: Boolean = false, numeric: Boolean = false) {
+    private fun field(
+        key: String,
+        title: String,
+        default: String = "",
+        secret: Boolean = false,
+        numeric: Boolean = false,
+        multiline: Boolean = false
+    ) {
         list.addView(label(title, 12f, Color.LTGRAY))
         list.addView(EditText(this).apply {
-            setSingleLine()
+            if (!multiline) setSingleLine()
             setTextColor(Color.WHITE)
             inputType = when {
+                multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 numeric -> InputType.TYPE_CLASS_NUMBER
                 secret -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -138,6 +141,22 @@ class SettingsActivity : Activity() {
                     settings.prefs.edit().putString(key, s.toString()).apply()
                 }
             })
+        })
+    }
+
+    /** Kleines Infopanel: welche Variable wie geschrieben wird. */
+    private fun variableLegend() {
+        val login = settings.prefs.getString("chatLogin", null)
+        val hint = when {
+            login == null -> "Zuschauer, Follower und Abos brauchen die Anmeldung oben bei Twitch, sonst steht dort –."
+            Engine.statsProblem.isNotEmpty() -> Engine.statsProblem
+            else -> "Angemeldet als $login. Zuschauer, Follower und Abos werden jede Minute abgefragt."
+        }
+        val lines = Variables.LEGEND.joinToString("\n") { (name, meaning) -> "$name  =  $meaning" }
+        list.addView(label("Variablen\n$lines\n\nBeispiel: {follower} Follower · {bitrate} kbps\n$hint", 12f, Color.LTGRAY).apply {
+            setBackgroundColor(Color.rgb(39, 39, 42))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setTextIsSelectable(true)
         })
     }
 

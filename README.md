@@ -5,8 +5,7 @@ Osmo Action 3 → (Hotspot) → Samsung S10 → (Mobilfunk) → Twitch, mit Chat
 ## Stand der Prüfung (bitte lesen)
 - Geprüft: Der App-Code kompiliert gegen die Android-API (die Streaming-Bibliothek dabei durch Platzhalter ersetzt).
   Der RTMP-Empfang wurde mit einem 720p- und 1080p-Teststream (H.264/AAC) getestet.
-- NICHT geprüft: Gradle-Build, APK, alles auf echtem Gerät (Dekoder, Bluetooth in dieser App, Twitch, Chat, Overlays).
-  Rechne beim ersten Lauf mit Fehlern.
+- Die APK baut automatisch über GitHub Actions. Neue Funktionen sind jeweils erst nach deinem Test am Handy geprüft.
 
 ## 1. Bauen
 Fertige APK am Handy laden: https://github.com/dahool-a11y/APK-TEST/releases/tag/irlcam → IRLCam.apk
@@ -33,18 +32,21 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 3. Passt alles: Testmodus ausschalten.
 4. Zum Beenden: "Stop", dann "Kamera aus".
 
-## 4. Selbst im Chat schreiben (optional)
+## 4. Twitch-Anmeldung (optional: selbst schreiben, Zuschauer/Follower/Abos)
 1. https://dev.twitch.tv/console/apps → Anwendung registrieren (Zwei-Faktor-Anmeldung bei Twitch nötig).
    OAuth Redirect: `http://localhost`, Kategorie: Chat Bot, Client-Typ: Öffentlich.
 2. Client-ID in der App eintragen → "Bei Twitch anmelden" → Code im Browser bestätigen → zur App zurück.
 
 ## 5. Overlays
-- Bild/Logo (PNG mit Transparenz), Textzeile, Uhrzeit, Chat. Position je Ecke wählbar.
+- Bild/Logo (PNG mit Transparenz), Texteinblendung (bis 6 Zeilen), Uhrzeit, Chat. Position je Ecke wählbar.
 - Eigenes Design als Rahmen: PNG in 1280×720 anlegen, Bildbreite 100 %.
+- Variablen im Text: `{bitrate}`, `{dauer}` (ohne Anmeldung), `{zuschauer}`, `{follower}`, `{abos}` (mit Anmeldung).
+  Die Legende steht im Setup unter dem Textfeld. Für Abos nach diesem Update einmal ab- und neu anmelden.
 
 ## Ton, Vorlesen, Updates
-- Der Balken oben rechts zeigt den Pegel des Kameratons. Mithören: Setup → Kamera.
-- "Ton an/AUS" schaltet den Ton im Stream stumm.
+- Der Balken oben rechts zeigt den Pegel des Kameratons.
+- Mikrofon-Symbol: grau = Ton geht in den Stream, rot = stumm.
+- Lautsprecher-Symbol: grau = aus, grün = Kameraton wird am Handy abgespielt (nur mit Kopfhörer).
 - "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen.
 - Updates: vorerst von Hand über den Download-Link (Update-Funktion ist ausgebaut).
 

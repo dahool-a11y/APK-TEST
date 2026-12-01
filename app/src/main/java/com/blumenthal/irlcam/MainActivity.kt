@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -31,7 +32,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var cameraButton: Button
     private lateinit var liveButton: Button
-    private lateinit var muteButton: Button
+    private lateinit var micButton: ImageButton
+    private lateinit var speakerButton: ImageButton
     private lateinit var levelBar: LevelBar
     private lateinit var chatButton: Button
     private lateinit var settingsButton: Button
@@ -89,7 +91,8 @@ class MainActivity : Activity() {
             if (Engine.cameraActive) Engine.disconnectCamera() else Engine.connectCamera()
         }
         liveButton = button("LIVE gehen") { toggleLive() }
-        muteButton = button("Ton an") { Engine.muted = !Engine.muted }
+        micButton = iconButton(R.drawable.mic, "Mikrofon") { Engine.muted = !Engine.muted }
+        speakerButton = iconButton(R.drawable.speaker, "Kameraton abhören") { Engine.monitoring = !Engine.monitoring }
         speakButton = button("TTS aus") { Engine.speaking = !Engine.speaking }
         chatButton = button("Chat") {
             chatWanted = !chatWanted
@@ -111,14 +114,14 @@ class MainActivity : Activity() {
         }
         cameraColumn.addView(header)
         cameraColumn.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        val buttons = listOf(cameraButton, liveButton, muteButton, speakButton, chatButton, settingsButton)
+        val buttons = listOf(cameraButton, liveButton, speakButton, chatButton, settingsButton)
         buttons.forEach {
             it.textSize = 12f
             it.setPadding(dp(2), 0, dp(2), 0)
             it.minWidth = 0
             it.minimumWidth = 0
         }
-        buttonRow = row(this, *buttons.toTypedArray())
+        buttonRow = row(this, cameraButton, liveButton, micButton, speakerButton, speakButton, chatButton, settingsButton)
         cameraColumn.addView(buttonRow)
 
         // Nur im Hochformat sichtbar: Kurzstatus neben dem kleinen Kamerabild
@@ -235,16 +238,16 @@ class MainActivity : Activity() {
         levelBar.level = level
         portraitLevel.level = level
         val live = if (Engine.live) "● ${Engine.liveStatus}$upload" else "offline"
-        portraitStatus.text = "$live\nKamera: $camera" + if (Engine.muted) "\nTon AUS" else ""
+        portraitStatus.text = "$live\nKamera: $camera" + if (Engine.muted) "\nMikrofon AUS" else ""
         val problem = if (Engine.receiving && level == null) "${Engine.audioProblem()}  " else ""
         status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}"
         cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"
         liveButton.text = if (Engine.live) "Stop" else "LIVE gehen"
-        muteButton.text = if (Engine.muted) "Ton AUS" else "Ton an"
         speakButton.text = if (Engine.speaking) "TTS an" else "TTS aus"
         cameraButton.setActive(Engine.cameraActive)
         liveButton.setActive(Engine.live)
-        muteButton.setActive(!Engine.muted)
+        micButton.tint(if (Engine.muted) RED else GREY)
+        speakerButton.tint(if (Engine.monitoring) GREEN else GREY)
         speakButton.setActive(Engine.speaking)
         chatButton.setActive(chatWanted)
         settingsButton.setActive(false)

@@ -7,12 +7,14 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.SurfaceView
 import com.blumenthal.irlcam.chat.ChatMessage
 import com.blumenthal.irlcam.chat.ChatSpeaker
 import com.blumenthal.irlcam.chat.TwitchAuth
 import com.blumenthal.irlcam.chat.TwitchChat
+import com.blumenthal.irlcam.chat.TwitchStats
 import com.blumenthal.irlcam.dji.DjiDevice
 import com.blumenthal.irlcam.dji.DjiDeviceDelegate
 import com.blumenthal.irlcam.dji.DjiDeviceState
@@ -24,6 +26,7 @@ import com.blumenthal.irlcam.media.CameraVideoSource
 import com.blumenthal.irlcam.media.PcmConverter
 import com.blumenthal.irlcam.media.PlayoutClock
 import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.overlay.Variables
 import com.blumenthal.irlcam.rtmp.Flv
 import com.blumenthal.irlcam.rtmp.RtmpServer
 import com.pedro.common.ConnectChecker
@@ -32,6 +35,7 @@ import com.pedro.library.generic.GenericStream
 import com.pedro.library.util.BitrateAdapter
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import kotlin.concurrent.thread
 
 /** Herzstück der App. Lebt unabhängig von der Oberfläche. Nur vom Main-Thread bedienen. */
 @SuppressLint("StaticFieldLeak") // hält nur den Application-Context
@@ -104,6 +108,72 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         else -> "Ton nicht dekodierbar (${audio.format})"
     }
 
+    // ---------- Variablen in der Texteinblendung ----------
+
+    private var stats = TwitchStats.Stats()
+    private var statsTime = 0L
+    private var statsRunning = false
+    private var statsGeneration = 0
+    private var liveSince = 0L
+    private var shownText = ""
+
+    val statsProblem: String
+        get() = stats.problem
+
+    private fun overlayText(): String = Variables.fill(settings.text) { name ->
+        when (name) {
+            // Auf 100 gerundet, damit nicht ständig neu gezeichnet wird
+            "bitrate" -> ((uploadKbps + 50) / 100 * 100).toString()
+            "dauer" -> Variables.duration(if (liveSince == 0L) 0 else SystemClock.elapsedRealtime() - liveSince)
+            "zuschauer" -> stats.viewers?.toString() ?: "–"
+            "follower" -> stats.followers?.toString() ?: "–"
+            "abos" -> stats.subs?.toString() ?: "–"
+            else -> null
+        }
+    }
+
+    private fun resetStats() {
+        statsGeneration++
+        stats = TwitchStats.Stats()
+        statsTime = 0
+        statsRunning = false
+    }
+
+    private fun pollStats() {
+        val now = SystemClock.elapsedRealtime()
+        if (statsRunning || (statsTime != 0L && now - statsTime < 60_000)) return
+        statsRunning = true
+        statsTime = now
+        val generation = statsGeneration
+        val clientId = settings.clientId
+        val channel = settings.channel
+        val wantSubs = settings.text.contains("{abos}", ignoreCase = true)
+        thread {
+            val result = TwitchStats.fetch(auth, clientId, channel, wantSubs)
+            main.post {
+                if (generation != statsGeneration) return@post
+                statsRunning = false
+                // Bei kurzen Netzaussetzern die letzten Werte behalten
+                stats = TwitchStats.Stats(
+                    result.viewers ?: stats.viewers,
+                    result.followers ?: stats.followers,
+                    result.subs ?: stats.subs,
+                    result.problem
+                )
+            }
+        }
+    }
+
+    private val variableTick = object : Runnable {
+        override fun run() {
+            if (settings.textEnabled && settings.text.contains('{')) {
+                if (Variables.usesTwitch(settings.text)) pollStats()
+                if (overlayText() != shownText) updateOverlay()
+            }
+            main.postDelayed(this, 2_000)
+        }
+    }
+
     // ---------- Vorlesen ----------
 
     private var speaker: ChatSpeaker? = null
@@ -144,6 +214,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         applySettings()
         updateSpeaker()
         main.postDelayed(clockTick, 15_000)
+        main.postDelayed(variableTick, 2_000)
     }
 
     private val clockTick = object : Runnable {
@@ -365,6 +436,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         live = false
         liveStatus = status
         uploadKbps = 0
+        liveSince = 0
         keepAlive()
         changed()
         // Während des Streams geänderte Qualität jetzt übernehmen
@@ -377,6 +449,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.post {
             if (!live) return@post
             stream.getStreamClient().setReTries(1000)
+            if (liveSince == 0L) liveSince = SystemClock.elapsedRealtime()
             liveStatus = if (settings.testMode) "TEST (nicht öffentlich)" else "LIVE"
             changed()
         }
@@ -414,6 +487,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     // ---------- Chat ----------
 
     fun restartChat() {
+        resetStats() // nach An- oder Abmelden neu abfragen
         chat?.stop()
         chat = null
         chatChannel = ""
@@ -423,6 +497,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private fun restartChatIfNeeded() {
         val channel = settings.channel
         if (channel == chatChannel) return
+        resetStats()
         chat?.stop()
         chat = null
         chatChannel = channel
@@ -499,7 +574,8 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 filter = null
             }
             if (!overlay.hasContent()) return
-            val image = overlay.render(chatMessages)
+            shownText = overlayText()
+            val image = overlay.render(chatMessages, shownText)
             val current = filter
             if (current == null) {
                 val created = ImageFilterRender()

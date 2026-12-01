@@ -41,7 +41,7 @@ class OverlayRenderer(private val settings: Settings) {
             (settings.textEnabled && settings.text.isNotBlank()) ||
             settings.clockEnabled || settings.chatOverlay
 
-    fun render(chat: List<ChatMessage>): Bitmap {
+    fun render(chat: List<ChatMessage>, text: String): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val used = FloatArray(4) // bereits belegte Höhe je Ecke
@@ -61,8 +61,9 @@ class OverlayRenderer(private val settings: Settings) {
             val time = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date())
             drawLines(canvas, settings.clockPosition, listOf(Line("", time, Color.WHITE)), used)
         }
-        if (settings.textEnabled && settings.text.isNotBlank()) {
-            drawLines(canvas, settings.textPosition, listOf(Line("", settings.text, Color.WHITE)), used)
+        if (settings.textEnabled && text.isNotBlank()) {
+            val lines = text.lines().filter { it.isNotBlank() }.take(6).map { Line("", it, Color.WHITE) }
+            drawLines(canvas, settings.textPosition, lines, used)
         }
         if (settings.chatOverlay && chat.isNotEmpty()) {
             val lines = chat.takeLast(6).map { Line(it.name + ": ", it.text, nameColor(it.color)) }
