@@ -48,6 +48,10 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 - "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen.
 - Updates: vorerst von Hand über den Download-Link (Update-Funktion ist ausgebaut).
 
+## Hochkant
+
+Handy hochkant halten: oben ein kleines Kamerabild mit Kurzstatus, darunter nur der Chat. Zum Bedienen wieder quer drehen. Der Stream selbst bleibt immer im Querformat.
+
 ## Gegen Ruckeln
 - Setup: Puffer auf 800–1000 ms erhöhen, Kamera-Bitrate auf 3000.
 - Hotspot möglichst auf 5 GHz, Kamera nah am Handy.

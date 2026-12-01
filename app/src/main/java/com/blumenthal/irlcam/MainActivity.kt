@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -47,18 +48,32 @@ class MainActivity : Activity() {
     private lateinit var chatScroll: ScrollView
     private lateinit var chatInput: EditText
 
+    // Für den Wechsel zwischen Quer- und Hochformat
+    private lateinit var root: LinearLayout
+    private lateinit var cameraColumn: LinearLayout
+    private lateinit var header: LinearLayout
+    private lateinit var frame: FrameLayout
+    private lateinit var preview: PreviewView
+    private lateinit var buttonRow: LinearLayout
+    private lateinit var portraitInfo: LinearLayout
+    private lateinit var portraitStatus: TextView
+    private lateinit var portraitLevel: LevelBar
+    private var chatWanted = true
+    private var portrait = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Engine.init(this)
         setContentView(buildLayout())
+        applyOrientation(resources.configuration)
         requestPermissions()
     }
 
     private fun buildLayout(): View {
         status = label("", 13f).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
 
-        val preview = PreviewView(this)
+        preview = PreviewView(this)
         preview.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) = Unit
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -67,7 +82,7 @@ class MainActivity : Activity() {
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) = Engine.detachPreview()
         })
-        val frame = FrameLayout(this)
+        frame = FrameLayout(this)
         frame.addView(preview, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
 
         cameraButton = button("Kamera") {
@@ -77,14 +92,15 @@ class MainActivity : Activity() {
         muteButton = button("Ton an") { Engine.muted = !Engine.muted }
         speakButton = button("TTS aus") { Engine.speaking = !Engine.speaking }
         chatButton = button("Chat") {
-            chatPanel.visibility = if (chatPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            chatWanted = !chatWanted
+            chatPanel.visibility = if (chatWanted) View.VISIBLE else View.GONE
             refresh()
         }
         settingsButton = button("Setup") { startActivity(Intent(this, SettingsActivity::class.java)) }
 
-        val left = column()
+        cameraColumn = column()
         levelBar = LevelBar(this)
-        val header = LinearLayout(this).apply {
+        header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(status, LinearLayout.LayoutParams(0, -2, 1f))
             addView(label("Ton", 11f, Color.LTGRAY))
@@ -93,8 +109,8 @@ class MainActivity : Activity() {
                 marginEnd = dp(8)
             })
         }
-        left.addView(header)
-        left.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        cameraColumn.addView(header)
+        cameraColumn.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         val buttons = listOf(cameraButton, liveButton, muteButton, speakButton, chatButton, settingsButton)
         buttons.forEach {
             it.textSize = 12f
@@ -102,7 +118,19 @@ class MainActivity : Activity() {
             it.minWidth = 0
             it.minimumWidth = 0
         }
-        left.addView(row(this, *buttons.toTypedArray()))
+        buttonRow = row(this, *buttons.toTypedArray())
+        cameraColumn.addView(buttonRow)
+
+        // Nur im Hochformat sichtbar: Kurzstatus neben dem kleinen Kamerabild
+        portraitStatus = label("", 14f)
+        portraitLevel = LevelBar(this)
+        portraitInfo = column().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            addView(portraitStatus)
+            addView(portraitLevel, LinearLayout.LayoutParams(dp(64), dp(6)).apply { topMargin = dp(8) })
+        }
+        frame.addView(portraitInfo)
 
         chatText = label("", 14f).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
         chatScroll = ScrollView(this).apply { addView(chatText) }
@@ -127,12 +155,51 @@ class MainActivity : Activity() {
             addView(chatInput)
         }
 
-        return LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             fitsSystemWindows = true
-            addView(left, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(chatPanel, LinearLayout.LayoutParams(dp(230), -1))
+            addView(cameraColumn)
+            addView(chatPanel)
         }
+        return root
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation(newConfig)
+    }
+
+    /**
+     * Quer: Kamerabild groß mit Bedienung, Chat rechts.
+     * Hochkant: kleines Kamerabild oben, darunter nur der Chat.
+     * Es werden nur Größen geändert, damit die Vorschau weiterläuft. Der Stream bleibt immer 16:9.
+     */
+    private fun applyOrientation(config: Configuration) {
+        portrait = config.orientation == Configuration.ORIENTATION_PORTRAIT
+        val landscapeOnly = if (portrait) View.GONE else View.VISIBLE
+        header.visibility = landscapeOnly
+        buttonRow.visibility = landscapeOnly
+        portraitInfo.visibility = if (portrait) View.VISIBLE else View.GONE
+        chatPanel.visibility = if (portrait || chatWanted) View.VISIBLE else View.GONE
+        chatText.textSize = if (portrait) 16f else 14f
+        root.orientation = if (portrait) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (portrait) {
+            val screen = resources.displayMetrics.widthPixels
+            val width = screen * 55 / 100
+            val height = width * 9 / 16
+            preview.layoutParams = FrameLayout.LayoutParams(width, height, Gravity.START)
+            portraitInfo.layoutParams = FrameLayout.LayoutParams(screen - width, height, Gravity.END)
+            frame.layoutParams = LinearLayout.LayoutParams(-1, height)
+            cameraColumn.layoutParams = LinearLayout.LayoutParams(-1, -2)
+            chatPanel.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        } else {
+            preview.layoutParams = FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
+            frame.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            cameraColumn.layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+            chatPanel.layoutParams = LinearLayout.LayoutParams(dp(230), -1)
+        }
+        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+        refresh()
     }
 
     private fun toggleLive() {
@@ -166,6 +233,9 @@ class MainActivity : Activity() {
         val temperature = Engine.phoneTemperature()?.let { "  |  Akku %.0f °C".format(it) } ?: ""
         val level = Engine.audioLevel()
         levelBar.level = level
+        portraitLevel.level = level
+        val live = if (Engine.live) "● ${Engine.liveStatus}$upload" else "offline"
+        portraitStatus.text = "$live\nKamera: $camera" + if (Engine.muted) "\nTon AUS" else ""
         val problem = if (Engine.receiving && level == null) "${Engine.audioProblem()}  " else ""
         status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}"
         cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"
@@ -176,7 +246,7 @@ class MainActivity : Activity() {
         liveButton.setActive(Engine.live)
         muteButton.setActive(!Engine.muted)
         speakButton.setActive(Engine.speaking)
-        chatButton.setActive(chatPanel.visibility == View.VISIBLE)
+        chatButton.setActive(chatWanted)
         settingsButton.setActive(false)
     }
 
