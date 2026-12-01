@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +25,7 @@ import com.blumenthal.irlcam.dji.SettingsDjiDeviceModel
 import com.blumenthal.irlcam.dji.SettingsDjiDeviceResolution
 import com.blumenthal.irlcam.media.CameraAudioSource
 import com.blumenthal.irlcam.media.CameraVideoSource
+import com.blumenthal.irlcam.media.Diagnostics
 import com.blumenthal.irlcam.media.PcmConverter
 import com.blumenthal.irlcam.media.PlayoutClock
 import com.blumenthal.irlcam.overlay.OverlayRenderer
@@ -53,7 +56,8 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private lateinit var overlay: OverlayRenderer
     private val main = Handler(Looper.getMainLooper())
 
-    private val video = CameraVideoSource()
+    private val diagnostics = Diagnostics()
+    private val video = CameraVideoSource(diagnostics)
     private val audio = CameraAudioSource()
     private val clock = PlayoutClock()
     private var server: RtmpServer? = null
@@ -215,6 +219,44 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         updateSpeaker()
         main.postDelayed(clockTick, 15_000)
         main.postDelayed(variableTick, 2_000)
+        main.postDelayed(diagnosticsTick, 5_000)
+        watchNetwork()
+    }
+
+    // ---------- Diagnose und Netzwechsel ----------
+
+    var diagnosticsText = ""
+        private set
+
+    private val diagnosticsTick = object : Runnable {
+        override fun run() {
+            val text = diagnostics.report()
+            diagnosticsText = if (receiving) text else ""
+            if (receiving) Log.i("IRLCam", text)
+            changed()
+            main.postDelayed(this, 5_000)
+        }
+    }
+
+    /** Kommt das Mobilfunknetz zurück oder wechselt es, verbindet der Chat sofort neu. */
+    private fun watchNetwork() {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        runCatching {
+            manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                private var current: Network? = null
+                private var seen = false
+
+                override fun onAvailable(network: Network) {
+                    if (seen && network != current) main.post { chat?.reconnectNow() }
+                    current = network
+                    seen = true
+                }
+
+                override fun onLost(network: Network) {
+                    current = null
+                }
+            })
+        }
     }
 
     private val clockTick = object : Runnable {
@@ -367,6 +409,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     override fun onPublishStart() {
         audio.reset()
         clock.reset()
+        diagnostics.reset()
         main.post {
             receiving = true
             report("Kamerabild kommt an")
@@ -386,7 +429,11 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 nalLength = parsed.naluLengthSize
                 video.onConfig(parsed)
             }
-            is Flv.Video.Frame -> video.onFrame(parsed, clock.schedule(timestampMs))
+            is Flv.Video.Frame -> {
+                val due = clock.schedule(timestampMs)
+                diagnostics.onArrival(timestampMs, parsed.keyFrame, due)
+                video.onFrame(parsed, due)
+            }
             Flv.Video.Unsupported -> main.post { if (message != UNSUPPORTED) report(UNSUPPORTED) }
             Flv.Video.Ignored -> Unit
         }

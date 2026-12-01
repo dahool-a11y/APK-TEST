@@ -1,7 +1,10 @@
 package com.blumenthal.irlcam.chat
 
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.Writer
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.Executors
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
@@ -14,7 +17,10 @@ import kotlin.concurrent.thread
 class TwitchChat(
     private val channel: String,
     private val credentials: () -> Pair<String, String>?, // (Login, Token)
-    private val listener: Listener
+    private val listener: Listener,
+    private val connect: () -> Pair<Socket, () -> Socket> = ::connectTwitch,
+    private val pingAfterMs: Long = 8_000,
+    private val deadAfterMs: Long = 16_000
 ) {
     interface Listener {
         fun onMessage(message: ChatMessage)
@@ -23,11 +29,15 @@ class TwitchChat(
     }
 
     @Volatile private var running = false
-    @Volatile private var socket: SSLSocket? = null
+    // Die rohe TCP-Verbindung: ihr Schließen beendet auch bei Funkloch sofort das Lesen
+    @Volatile private var socket: Socket? = null
     @Volatile private var writer: Writer? = null
+    @Volatile private var lastReceived = 0L
     @Volatile var login: String? = null
         private set
     private val sender = Executors.newSingleThreadExecutor()
+    private val wake = Object()
+    private var wakeRequested = false
 
     val canSend: Boolean
         get() = login != null && writer != null
@@ -35,34 +45,57 @@ class TwitchChat(
     fun start() {
         running = true
         thread(name = "twitch-chat") {
-            var delay = 2_000L
+            var delay = FIRST_DELAY
             while (running) {
+                var joined = false
                 try {
-                    session()
-                    delay = 2_000L
+                    session { joined = true }
                 } catch (e: Exception) {
-                    if (running) listener.onStatus("Chat getrennt: ${e.message}")
+                    if (running) listener.onStatus("Chat getrennt, verbinde neu …")
                 }
                 writer = null
                 runCatching { socket?.close() }
-                if (running) {
-                    Thread.sleep(delay)
-                    delay = (delay * 2).coerceAtMost(30_000L)
+                socket = null
+                if (!running) break
+                if (joined) delay = FIRST_DELAY
+                synchronized(wake) {
+                    if (!wakeRequested) wake.wait(delay)
+                    delay = if (wakeRequested) FIRST_DELAY else (delay * 2).coerceAtMost(MAX_DELAY)
+                    wakeRequested = false
                 }
+            }
+        }
+        // Wächter: bei Stille nachfragen, ohne Antwort neu verbinden
+        thread(name = "twitch-watchdog", isDaemon = true) {
+            while (running) {
+                Thread.sleep(pingAfterMs / 4)
+                val current = socket ?: continue
+                val silent = (System.nanoTime() - lastReceived) / 1_000_000
+                if (silent > deadAfterMs) runCatching { current.close() }
+                else if (silent > pingAfterMs) runCatching { send("PING :irlcam") }
             }
         }
     }
 
-    private fun session() {
+    /** Nach einem Netzwechsel: alte Verbindung verwerfen und sofort neu aufbauen. */
+    fun reconnectNow() {
+        synchronized(wake) {
+            wakeRequested = true
+            wake.notifyAll()
+        }
+        val current = socket
+        thread { runCatching { current?.close() } }
+    }
+
+    private fun session(onJoined: () -> Unit) {
         val auth = runCatching { credentials() }.getOrNull()
-        val s = SSLSocketFactory.getDefault().createSocket("irc.chat.twitch.tv", 6697) as SSLSocket
-        s.sslParameters = s.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-        s.soTimeout = 360_000 // Twitch pingt etwa alle 5 Minuten
-        socket = s
+        val (raw, secure) = connect()
+        lastReceived = System.nanoTime()
+        socket = raw
         if (!running) return
-        s.startHandshake()
-        val reader: BufferedReader = s.inputStream.bufferedReader()
-        val out = s.outputStream.writer()
+        val s = secure()
+        val reader: BufferedReader = s.getInputStream().bufferedReader()
+        val out = s.getOutputStream().writer()
         writer = out
         login = auth?.first
         send("CAP REQ :twitch.tv/tags twitch.tv/commands")
@@ -74,11 +107,13 @@ class TwitchChat(
         }
         send("JOIN #$channel")
         while (running) {
-            val raw = reader.readLine() ?: throw java.io.IOException("Verbindung beendet")
-            val line = IrcParser.parse(raw) ?: continue
+            val text = reader.readLine() ?: throw IOException("Verbindung beendet")
+            lastReceived = System.nanoTime()
+            val line = IrcParser.parse(text) ?: continue
             when (line.command) {
                 "PING" -> send("PONG :${line.params.lastOrNull().orEmpty()}")
                 "JOIN" -> if (line.prefix.startsWith("justinfan") || line.prefix.substringBefore('!') == login) {
+                    onJoined()
                     listener.onStatus("Chat verbunden: #$channel" + if (login == null) " (nur lesen)" else "")
                 }
                 "PRIVMSG" -> IrcParser.toChatMessage(line)?.let(listener::onMessage)
@@ -113,8 +148,35 @@ class TwitchChat(
     fun stop() {
         running = false
         writer = null
+        synchronized(wake) { wake.notifyAll() }
         sender.shutdown()
         val s = socket
         thread { runCatching { s?.close() } }
+    }
+
+    private companion object {
+        const val FIRST_DELAY = 1_000L
+        const val MAX_DELAY = 5_000L
+    }
+}
+
+private const val HOST = "irc.chat.twitch.tv"
+private const val PORT = 6697
+
+/** TCP-Verbindung mit Zeitlimit; der zweite Teil legt TLS darüber. */
+private fun connectTwitch(): Pair<Socket, () -> Socket> {
+    val raw = Socket()
+    try {
+        raw.connect(InetSocketAddress(HOST, PORT), 6_000)
+    } catch (e: Exception) {
+        raw.close()
+        throw e
+    }
+    return raw to {
+        val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val tls = factory.createSocket(raw, HOST, PORT, true) as SSLSocket
+        tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+        tls.startHandshake()
+        tls
     }
 }

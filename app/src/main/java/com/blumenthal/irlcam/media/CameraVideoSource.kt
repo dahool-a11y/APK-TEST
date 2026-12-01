@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Dekodiert das H.264 der Kamera direkt auf die Grafikfläche von RootEncoder. */
-class CameraVideoSource : VideoSource() {
+class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
 
     private class Timed(val frame: Flv.Video.Frame, val due: Long)
 
@@ -105,7 +105,10 @@ class CameraVideoSource : VideoSource() {
                 }
                 var out = codec.dequeueOutputBuffer(info, 0)
                 while (out != MediaCodec.INFO_TRY_AGAIN_LATER) {
-                    if (out >= 0) codec.releaseOutputBuffer(out, true)
+                    if (out >= 0) {
+                        codec.releaseOutputBuffer(out, true)
+                        diagnostics.onRender()
+                    }
                     out = codec.dequeueOutputBuffer(info, 0)
                 }
             } catch (e: InterruptedException) {

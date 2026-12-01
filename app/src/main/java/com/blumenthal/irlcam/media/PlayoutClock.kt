@@ -9,6 +9,7 @@ class PlayoutClock {
     @Volatile var delayMs = 500
 
     private var offset: Long? = null // lokale Zeit minus Kamerazeit (ns)
+    private var usedDelay = -1
     private var windowStart = 0L
     private var minMargin = Long.MAX_VALUE
 
@@ -23,9 +24,10 @@ class PlayoutClock {
         val timestamp = timestampMs * MS
         val delay = delayMs * MS
         var current = offset
-        // Erstes Paket oder Zeitsprung: neu ausrichten
-        if (current == null || timestamp + current - now < -2000 * MS || timestamp + current - now > delay + 3000 * MS) {
+        // Erstes Paket, neue Puffer-Einstellung oder Zeitsprung: neu ausrichten
+        if (current == null || usedDelay != delayMs || timestamp + current - now < -2000 * MS || timestamp + current - now > delay + 3000 * MS) {
             current = now - timestamp + delay
+            usedDelay = delayMs
             windowStart = now
             minMargin = Long.MAX_VALUE
         }

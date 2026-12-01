@@ -64,6 +64,7 @@ class SettingsActivity : Activity() {
 
         field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
         field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
+        check("diagnostics", "Messwerte zum Kamerabild anzeigen (Fehlersuche)")
         section("Twitch")
         field("streamKey", "Stream-Key", secret = true)
         check("testMode", "Testmodus (nicht öffentlich)", true)

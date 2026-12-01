@@ -19,6 +19,7 @@ class Settings(context: Context) {
     val streamKey get() = string("streamKey").trim()
     val testMode get() = prefs.getBoolean("testMode", true)
     val bitrateKbps get() = (string("bitrate", "3500").toIntOrNull() ?: 3500).coerceIn(800, 6000)
+    val showDiagnostics get() = prefs.getBoolean("diagnostics", false)
     val bufferMs get() = (string("bufferMs", "500").toIntOrNull() ?: 500).coerceIn(0, 2000)
     val cameraBitrateKbps get() =
         string("cameraBitrate").toIntOrNull()?.coerceIn(1500, 8000) ?: if (fullHd) 6000 else 4000

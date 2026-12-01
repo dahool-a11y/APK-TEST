@@ -55,6 +55,9 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 Handy hochkant halten: oben ein kleines Kamerabild mit Kurzstatus, darunter nur der Chat. Zum Bedienen wieder quer drehen. Der Stream selbst bleibt immer im Querformat.
 
 ## Gegen Ruckeln
+- Fehlersuche: Setup → Kamera → "Messwerte zum Kamerabild anzeigen". Die Zeilen (alle 5 s neu) zeigen,
+  ob schon der Empfang stockt, die Zeitstempel der Kamera springen oder erst die Ausgabe hakt.
+- Der Chat verbindet sich nach Funklöchern selbst neu; Nachrichten aus der Lücke fehlen dann.
 - Setup: Puffer auf 800–1000 ms erhöhen, Kamera-Bitrate auf 3000.
 - Hotspot möglichst auf 5 GHz, Kamera nah am Handy.
 
