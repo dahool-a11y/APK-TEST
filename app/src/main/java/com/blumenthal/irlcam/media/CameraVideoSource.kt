@@ -25,8 +25,20 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     @Volatile private var running = false
     private var worker: Thread? = null
 
+    /**
+     * Die Kamera schickt die Kopfdaten immer wieder (mit den Keyframes). Nur echte
+     * Änderungen zählen, sonst gingen jedes Mal alle gepufferten Bilder verloren.
+     */
     fun onConfig(value: Flv.Video.Config) {
+        if (value.sameAs(config)) return
         config = value
+        queue.clear()
+        configChanged = true
+    }
+
+    /** Neue Kameraverbindung: alles Alte verwerfen. */
+    fun reset() {
+        config = null
         queue.clear()
         configChanged = true
     }

@@ -408,6 +408,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     override fun onPublishStart() {
         audio.reset()
+        video.reset()
         clock.reset()
         diagnostics.reset()
         main.post {
@@ -426,6 +427,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     override fun onVideo(data: ByteArray, timestampMs: Long) {
         when (val parsed = Flv.parseVideo(data, nalLength)) {
             is Flv.Video.Config -> {
+                diagnostics.onHeader()
                 nalLength = parsed.naluLengthSize
                 video.onConfig(parsed)
             }

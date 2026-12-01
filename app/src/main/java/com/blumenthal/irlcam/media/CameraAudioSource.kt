@@ -57,6 +57,10 @@ class CameraAudioSource : AudioSource() {
         get() = config?.let { "${it.sampleRate} Hz, ${it.channels} Kanal/Kanäle" } ?: "unbekannt"
 
     fun onConfig(value: Flv.Audio.Config) {
+        if (value.sameAs(config)) {
+            ensureWorker()
+            return
+        }
         config = value
         queue.clear()
         configChanged = true

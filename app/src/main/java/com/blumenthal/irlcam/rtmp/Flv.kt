@@ -5,7 +5,10 @@ object Flv {
     private val START_CODE = byteArrayOf(0, 0, 0, 1)
 
     sealed class Video {
-        class Config(val sps: ByteArray, val pps: ByteArray, val naluLengthSize: Int) : Video()
+        class Config(val sps: ByteArray, val pps: ByteArray, val naluLengthSize: Int) : Video() {
+            fun sameAs(other: Config?) = other != null && naluLengthSize == other.naluLengthSize &&
+                sps.contentEquals(other.sps) && pps.contentEquals(other.pps)
+        }
         class Frame(val data: ByteArray, val keyFrame: Boolean) : Video()
         object Unsupported : Video()
         object Ignored : Video()
@@ -60,7 +63,9 @@ object Flv {
     }
 
     sealed class Audio {
-        class Config(val asc: ByteArray, val sampleRate: Int, val channels: Int) : Audio()
+        class Config(val asc: ByteArray, val sampleRate: Int, val channels: Int) : Audio() {
+            fun sameAs(other: Config?) = other != null && asc.contentEquals(other.asc)
+        }
         class Frame(val data: ByteArray) : Audio()
         object Ignored : Audio()
     }

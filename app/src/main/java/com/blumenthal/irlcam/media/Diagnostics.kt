@@ -14,6 +14,7 @@ class Diagnostics {
     private var maxRenderGap = 0L
     private var maxStamp = 0L
     private var equalStamps = 0
+    private var headers = 0
     private var lastArrival = 0L
     private var lastRender = 0L
     private var lastStamp: Long? = null
@@ -49,6 +50,11 @@ class Diagnostics {
     }
 
     @Synchronized
+    fun onHeader() {
+        headers++
+    }
+
+    @Synchronized
     fun onRender(now: Long = System.nanoTime()) {
         rendered++
         if (lastRender != 0L) maxRenderGap = maxOf(maxRenderGap, now - lastRender)
@@ -58,10 +64,10 @@ class Diagnostics {
     @Synchronized
     fun report(now: Long = System.nanoTime()): String {
         val seconds = ((now - start) / 1e9).coerceAtLeast(0.1)
-        val text = "Eingang %.0f B/s, Lücke %d ms · Stempel max %d ms, doppelt %d · zu spät %d · Ausgabe %.0f B/s, Lücke %d ms · Keyframe %d ms"
+        val text = "Eingang %.0f B/s, Lücke %d ms · Stempel max %d ms, doppelt %d · zu spät %d · Ausgabe %.0f B/s, Lücke %d ms · Keyframe %d ms · Kopfdaten %d"
             .format(
                 arrived / seconds, maxArrivalGap / 1_000_000, maxStamp, equalStamps, late,
-                rendered / seconds, maxRenderGap / 1_000_000, keyInterval
+                rendered / seconds, maxRenderGap / 1_000_000, keyInterval, headers
             )
         clear(now)
         return text
@@ -76,5 +82,6 @@ class Diagnostics {
         maxRenderGap = 0
         maxStamp = 0
         equalStamps = 0
+        headers = 0
     }
 }
