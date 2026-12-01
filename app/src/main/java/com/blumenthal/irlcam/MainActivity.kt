@@ -31,7 +31,9 @@ class MainActivity : Activity() {
     private lateinit var cameraButton: Button
     private lateinit var liveButton: Button
     private lateinit var muteButton: Button
-    private lateinit var monitorButton: Button
+    private lateinit var levelBar: LevelBar
+    private lateinit var chatButton: Button
+    private lateinit var settingsButton: Button
     private lateinit var speakButton: Button
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -73,17 +75,27 @@ class MainActivity : Activity() {
         }
         liveButton = button("LIVE gehen") { toggleLive() }
         muteButton = button("Ton an") { Engine.muted = !Engine.muted }
-        monitorButton = button("Hören aus") { Engine.monitoring = !Engine.monitoring }
-        speakButton = button("Vorlesen aus") { Engine.speaking = !Engine.speaking }
-        val chatButton = button("Chat") {
+        speakButton = button("TTS aus") { Engine.speaking = !Engine.speaking }
+        chatButton = button("Chat") {
             chatPanel.visibility = if (chatPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            refresh()
         }
-        val settingsButton = button("Setup") { startActivity(Intent(this, SettingsActivity::class.java)) }
+        settingsButton = button("Setup") { startActivity(Intent(this, SettingsActivity::class.java)) }
 
         val left = column()
-        left.addView(status)
+        levelBar = LevelBar(this)
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(label("Ton", 11f, Color.LTGRAY))
+            addView(levelBar, LinearLayout.LayoutParams(dp(64), dp(6)).apply {
+                marginStart = dp(6)
+                marginEnd = dp(8)
+            })
+        }
+        left.addView(header)
         left.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        val buttons = listOf(cameraButton, liveButton, muteButton, monitorButton, speakButton, chatButton, settingsButton)
+        val buttons = listOf(cameraButton, liveButton, muteButton, speakButton, chatButton, settingsButton)
         buttons.forEach {
             it.textSize = 12f
             it.setPadding(dp(2), 0, dp(2), 0)
@@ -152,13 +164,20 @@ class MainActivity : Activity() {
         }
         val upload = if (Engine.uploadKbps > 0) " ${Engine.uploadKbps} kbps" else ""
         val temperature = Engine.phoneTemperature()?.let { "  |  Akku %.0f °C".format(it) } ?: ""
-        status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n" +
-            "Kameraton: ${Engine.audioStatus()}  ${Engine.message}"
+        val level = Engine.audioLevel()
+        levelBar.level = level
+        val problem = if (Engine.receiving && level == null) "${Engine.audioProblem()}  " else ""
+        status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}"
         cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"
         liveButton.text = if (Engine.live) "Stop" else "LIVE gehen"
         muteButton.text = if (Engine.muted) "Ton AUS" else "Ton an"
-        monitorButton.text = if (Engine.monitoring) "Hören an" else "Hören aus"
-        speakButton.text = if (Engine.speaking) "Vorlesen an" else "Vorlesen aus"
+        speakButton.text = if (Engine.speaking) "TTS an" else "TTS aus"
+        cameraButton.setActive(Engine.cameraActive)
+        liveButton.setActive(Engine.live)
+        muteButton.setActive(!Engine.muted)
+        speakButton.setActive(Engine.speaking)
+        chatButton.setActive(chatPanel.visibility == View.VISIBLE)
+        settingsButton.setActive(false)
     }
 
     private fun refreshChat() {

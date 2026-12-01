@@ -43,10 +43,14 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 - Eigenes Design als Rahmen: PNG in 1280×720 anlegen, Bildbreite 100 %.
 
 ## Ton, Vorlesen, Updates
-- Die Statuszeile zeigt den Pegel des Kameratons. "Hören" spielt ihn am Handy ab (nur mit Kopfhörer).
+- Der Balken oben rechts zeigt den Pegel des Kameratons. Mithören: Setup → Kamera.
 - "Ton an/AUS" schaltet den Ton im Stream stumm.
-- "Vorlesen" liest neue Chatnachrichten vor. Befehle (!…) und bekannte Bots werden übersprungen.
+- "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen.
 - Updates: vorerst von Hand über den Download-Link (Update-Funktion ist ausgebaut).
+
+## Gegen Ruckeln
+- Setup: Puffer auf 800–1000 ms erhöhen, Kamera-Bitrate auf 3000.
+- Hotspot möglichst auf 5 GHz, Kamera nah am Handy.
 
 ## Wenn etwas hakt
 - Kein Bild: Steht unter der Statuszeile eine Meldung? Handy-IP im Setup prüfen.

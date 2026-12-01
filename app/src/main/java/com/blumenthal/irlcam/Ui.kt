@@ -1,7 +1,10 @@
 package com.blumenthal.irlcam
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
@@ -35,5 +38,31 @@ class PreviewView(context: Context) : SurfaceView(context) {
         var height = MeasureSpec.getSize(heightMeasureSpec)
         if (width * 9 > height * 16) width = height * 16 / 9 else height = width * 9 / 16
         setMeasuredDimension(width, height)
+    }
+}
+
+/** Grün = Funktion ist eingeschaltet. */
+fun Button.setActive(active: Boolean) {
+    val color = if (active) Color.rgb(35, 134, 54) else Color.rgb(63, 63, 70)
+    if (backgroundTintList?.defaultColor != color) backgroundTintList = ColorStateList.valueOf(color)
+    setTextColor(Color.WHITE)
+}
+
+/** Schmaler Pegelbalken für den Kameraton. */
+class LevelBar(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var level: Int? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        val radius = height / 2f
+        paint.color = Color.rgb(63, 63, 70)
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
+        val value = level ?: return
+        paint.color = if (value > 92) Color.rgb(248, 81, 73) else Color.rgb(63, 185, 80)
+        canvas.drawRoundRect(0f, 0f, width * value.coerceIn(0, 100) / 100f, height.toFloat(), radius, radius, paint)
     }
 }

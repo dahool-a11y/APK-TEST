@@ -23,7 +23,9 @@ import kotlin.concurrent.thread
  */
 class CameraAudioSource : AudioSource() {
 
-    private val queue = LinkedBlockingQueue<ByteArray>()
+    private class Timed(val data: ByteArray, val due: Long)
+
+    private val queue = LinkedBlockingQueue<Timed>()
     @Volatile private var config: Flv.Audio.Config? = null
     @Volatile private var configChanged = false
     @Volatile private var consumer: GetMicrophoneData? = null
@@ -61,10 +63,10 @@ class CameraAudioSource : AudioSource() {
         ensureWorker()
     }
 
-    fun onFrame(data: ByteArray) {
+    fun onFrame(data: ByteArray, due: Long) {
         packets++
-        if (queue.size > 150) queue.clear()
-        queue.offer(data)
+        if (queue.size > 250) queue.clear()
+        queue.offer(Timed(data, due))
         ensureWorker()
     }
 
@@ -158,10 +160,12 @@ class CameraAudioSource : AudioSource() {
         val silence = ByteArray(4096)
         val silenceStep = 4096L / 4 * 1_000_000_000L / PcmConverter.OUTPUT_RATE
         configChanged = config != null
+        var pending: Timed? = null
         while (true) {
             try {
                 if (configChanged) {
                     configChanged = false
+                    pending = null
                     codec?.release()
                     codec = null
                     config?.let {
@@ -175,11 +179,15 @@ class CameraAudioSource : AudioSource() {
                     track.release()
                     track = null
                 }
-                val data = queue.poll(10, TimeUnit.MILLISECONDS)
+                if (pending == null) pending = queue.poll(10, TimeUnit.MILLISECONDS)
+                else if (pending.due > System.nanoTime()) Thread.sleep(2)
                 val decoder = codec
+                val data = pending?.takeIf { it.due <= System.nanoTime() }?.data
+                if (decoder == null) pending = null
                 if (data != null && decoder != null) {
                     val index = decoder.dequeueInputBuffer(10_000)
                     if (index >= 0) {
+                        pending = null
                         decoder.getInputBuffer(index)!!.apply { clear(); put(data) }
                         decoder.queueInputBuffer(index, 0, data.size, System.nanoTime() / 1000, 0)
                     }

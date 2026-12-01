@@ -17,7 +17,9 @@ import kotlin.concurrent.thread
 /** Dekodiert das H.264 der Kamera direkt auf die Grafikfläche von RootEncoder. */
 class CameraVideoSource : VideoSource() {
 
-    private val queue = LinkedBlockingQueue<Flv.Video.Frame>()
+    private class Timed(val frame: Flv.Video.Frame, val due: Long)
+
+    private val queue = LinkedBlockingQueue<Timed>()
     @Volatile private var config: Flv.Video.Config? = null
     @Volatile private var configChanged = false
     @Volatile private var running = false
@@ -29,14 +31,14 @@ class CameraVideoSource : VideoSource() {
         configChanged = true
     }
 
-    fun onFrame(frame: Flv.Video.Frame) {
+    fun onFrame(frame: Flv.Video.Frame, due: Long) {
         if (!running) return
         // Hinkt der Dekoder stark hinterher: verwerfen statt Verzögerung aufbauen
-        if (queue.size > 90) {
+        if (queue.size > 150) {
             queue.clear()
             configChanged = true
         }
-        queue.offer(frame)
+        queue.offer(Timed(frame, due))
     }
 
     override fun create(width: Int, height: Int, fps: Int, rotation: Int): Boolean = true
@@ -66,7 +68,7 @@ class CameraVideoSource : VideoSource() {
     private fun decodeLoop(surface: Surface) {
         var codec: MediaCodec? = null
         var needKeyFrame = true
-        var pending: Flv.Video.Frame? = null
+        var pending: Timed? = null
         val info = MediaCodec.BufferInfo()
         while (running) {
             try {
@@ -86,9 +88,12 @@ class CameraVideoSource : VideoSource() {
                     needKeyFrame = true
                 }
                 if (pending == null) pending = queue.poll(5, TimeUnit.MILLISECONDS)
-                val frame = pending
+                val next = pending
+                val frame = next?.frame
                 if (frame != null && needKeyFrame && !frame.keyFrame) {
                     pending = null
+                } else if (next != null && next.due > System.nanoTime()) {
+                    Thread.sleep(2) // noch nicht an der Reihe
                 } else if (frame != null) {
                     val index = codec.dequeueInputBuffer(5_000)
                     if (index >= 0) {

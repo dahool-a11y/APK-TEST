@@ -22,6 +22,7 @@ import com.blumenthal.irlcam.dji.SettingsDjiDeviceResolution
 import com.blumenthal.irlcam.media.CameraAudioSource
 import com.blumenthal.irlcam.media.CameraVideoSource
 import com.blumenthal.irlcam.media.PcmConverter
+import com.blumenthal.irlcam.media.PlayoutClock
 import com.blumenthal.irlcam.overlay.OverlayRenderer
 import com.blumenthal.irlcam.rtmp.Flv
 import com.blumenthal.irlcam.rtmp.RtmpServer
@@ -50,6 +51,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     private val video = CameraVideoSource()
     private val audio = CameraAudioSource()
+    private val clock = PlayoutClock()
     private var server: RtmpServer? = null
     private var camera: DjiDevice? = null
     private var chat: TwitchChat? = null
@@ -92,19 +94,14 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             changed()
         }
 
-    /** Kurzer Text zum Kameraton für die Statuszeile. */
-    fun audioStatus(): String {
-        if (!receiving) return "–"
-        audio.level?.let { level ->
-            // Wurzel, damit auch leiser Ton sichtbar ausschlägt
-            val bars = (Math.sqrt(level / 100.0) * 8).toInt().coerceIn(0, 8)
-            return "▮".repeat(bars) + "▯".repeat(8 - bars)
-        }
-        return audio.error ?: when {
-            audio.packets == 0L -> "Kamera sendet keinen Ton"
-            !audio.hasConfig -> "Pakete ohne Konfiguration (${audio.packets})"
-            else -> "nicht dekodierbar (${audio.format}, ${audio.packets} Pakete)"
-        }
+    /** Pegel 0..100 für den Balken, null = kein Ton. */
+    fun audioLevel(): Int? = if (receiving) audio.level?.let { (Math.sqrt(it / 100.0) * 100).toInt() } else null
+
+    /** Erklärung, falls trotz Kamerabild kein Ton ankommt. */
+    fun audioProblem(): String = audio.error ?: when {
+        audio.packets == 0L -> "Kamera sendet keinen Ton"
+        !audio.hasConfig -> "Ton ohne Konfiguration (${audio.packets})"
+        else -> "Ton nicht dekodierbar (${audio.format})"
     }
 
     // ---------- Vorlesen ----------
@@ -174,6 +171,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             }
             view?.let { attachPreview(it) }
         }
+        clock.delayMs = settings.bufferMs
         restartChatIfNeeded()
         updateOverlay(recreate = true)
     }
@@ -266,7 +264,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 rtmpUrl = url,
                 resolution = if (settings.fullHd) SettingsDjiDeviceResolution.r1080p else SettingsDjiDeviceResolution.r720p,
                 fps = 30,
-                bitrateKbps = if (settings.fullHd) 6000 else 4000,
+                bitrateKbps = settings.cameraBitrateKbps,
                 imageStabilization = SettingsDjiDeviceImageStabilization.OFF,
                 model = SettingsDjiDeviceModel.OSMO_ACTION_3
             )
@@ -297,6 +295,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     override fun onPublishStart() {
         audio.reset()
+        clock.reset()
         main.post {
             receiving = true
             report("Kamerabild kommt an")
@@ -316,7 +315,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 nalLength = parsed.naluLengthSize
                 video.onConfig(parsed)
             }
-            is Flv.Video.Frame -> video.onFrame(parsed)
+            is Flv.Video.Frame -> video.onFrame(parsed, clock.schedule(timestampMs))
             Flv.Video.Unsupported -> main.post { if (message != UNSUPPORTED) report(UNSUPPORTED) }
             Flv.Video.Ignored -> Unit
         }
@@ -327,7 +326,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     override fun onAudio(data: ByteArray, timestampMs: Long) {
         when (val parsed = Flv.parseAudio(data)) {
             is Flv.Audio.Config -> audio.onConfig(parsed)
-            is Flv.Audio.Frame -> audio.onFrame(parsed.data)
+            is Flv.Audio.Frame -> audio.onFrame(parsed.data, clock.schedule(timestampMs))
             Flv.Audio.Ignored -> {
                 val formatId = if (data.isEmpty()) 10 else (data[0].toInt() and 0xFF) shr 4
                 if (formatId != 10) audio.onUnsupported(formatId)

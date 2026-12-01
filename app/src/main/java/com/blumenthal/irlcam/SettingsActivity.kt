@@ -61,6 +61,15 @@ class SettingsActivity : Activity() {
         field("phoneIp", "Handy-IP (leer = automatisch)")
         list.addView(label("Adresse für die Kamera: ${Engine.cameraUrl() ?: "Hotspot ist aus"}", 12f, Color.LTGRAY))
 
+        field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
+        field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
+        list.addView(CheckBox(this).apply {
+            text = "Kameraton am Handy mithören (nur mit Kopfhörer)"
+            setTextColor(Color.WHITE)
+            isChecked = Engine.monitoring
+            setOnCheckedChangeListener { _, value -> Engine.monitoring = value }
+        })
+
         section("Twitch")
         field("streamKey", "Stream-Key", secret = true)
         check("testMode", "Testmodus (nicht öffentlich)", true)
@@ -82,7 +91,7 @@ class SettingsActivity : Activity() {
         }
 
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
-        list.addView(label("Vorlesen schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
+        list.addView(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
 
         section("Version")
         list.addView(label("Installiert: ${packageManager.getPackageInfo(packageName, 0).versionName}"))
