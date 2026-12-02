@@ -29,7 +29,7 @@
         android:allowBackup="false"
         android:icon="@drawable/icon"
         android:label="IRL Cam 2"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/AppTheme">
 
         <activity
             android:name=".MainActivity"
@@ -44,7 +44,10 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".SettingsActivity" android:screenOrientation="sensorLandscape" />
+        <activity
+            android:name=".SettingsActivity"
+            android:screenOrientation="sensorLandscape"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".KeepAliveService"

@@ -13,7 +13,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -21,14 +23,17 @@ import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.CheckBox
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.Toast
 import com.blumenthal.irlcam.media.EventLog
 import com.blumenthal.irlcam.overlay.OverlayRenderer
@@ -46,11 +51,31 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         Engine.init(this)
         settings = Engine.settings
-        list = column().apply { setPadding(dp(16), dp(16), dp(16), dp(32)) }
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(24, 24, 27))
+        list = column().apply { setPadding(dp(16), dp(4), dp(16), dp(32)) }
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(16), dp(8))
+            addView(ImageButton(this@SettingsActivity).apply {
+                setImageResource(R.drawable.back)
+                contentDescription = "Zurück"
+                background = oval(Color.WHITE)
+                backgroundTintList = ColorStateList.valueOf(GREY)
+                foreground = ripple(24, oval = true)
+                setOnClickListener { finish() }
+            }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            addView(label("Einstellungen", 20f).apply { typeface = Typeface.DEFAULT_BOLD },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+        }
+        val scroll = ScrollView(this).apply {
+            val width = minOf(dp(640), resources.displayMetrics.widthPixels)
+            addView(list, FrameLayout.LayoutParams(width, -2, Gravity.CENTER_HORIZONTAL))
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
             fitsSystemWindows = true
-            addView(list)
+            addView(bar)
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         build()
     }
@@ -60,12 +85,12 @@ class SettingsActivity : Activity() {
 
         section("Kamera (DJI Osmo Action 3)")
         val address = settings.cameraAddress
-        list.addView(label(if (address.isEmpty()) "Noch keine Kamera gewählt" else "Gewählt: $address"))
-        list.addView(button("Kamera suchen") { scan() })
+        add(label(if (address.isEmpty()) "Noch keine Kamera gewählt" else "Gewählt: $address"))
+        add(button("Kamera suchen") { scan() })
         field("wifiSsid", "Hotspot-Name")
         field("wifiPassword", "Hotspot-Passwort", secret = true)
         field("phoneIp", "Handy-IP (leer = automatisch)")
-        list.addView(label("Adresse für die Kamera: ${Engine.cameraUrl() ?: "Hotspot ist aus"}", 12f, Color.LTGRAY))
+        add(label("Adresse für die Kamera: ${Engine.cameraUrl() ?: "Hotspot ist aus"}", 12f, Color.LTGRAY))
 
         field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
         field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
@@ -82,9 +107,9 @@ class SettingsActivity : Activity() {
         field("clientId", "Client-ID (zum Selbstschreiben und für Zuschauer/Follower/Abos)")
         val login = settings.prefs.getString("chatLogin", null)
         if (login == null) {
-            list.addView(button("Bei Twitch anmelden") { login() })
+            add(button("Bei Twitch anmelden") { login() })
         } else {
-            list.addView(button("$login abmelden") {
+            add(button("$login abmelden") {
                 Engine.auth.logout()
                 Engine.restartChat()
                 build()
@@ -92,14 +117,11 @@ class SettingsActivity : Activity() {
         }
 
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
-        list.addView(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
-
-        section("Version")
-        list.addView(label("Installiert: ${packageManager.getPackageInfo(packageName, 0).versionName}"))
+        add(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
 
         section("Overlays (werden mitgesendet)")
         check("logoEnabled", "Bild/Logo")
-        list.addView(button(if (settings.logoFile.exists()) "Anderes Bild wählen" else "Bild wählen") {
+        add(button(if (settings.logoFile.exists()) "Anderes Bild wählen" else "Bild wählen") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
             startActivityForResult(intent, PICK_IMAGE)
         })
@@ -115,7 +137,7 @@ class SettingsActivity : Activity() {
         position("chatPosition", 3)
 
         section("Fehlersuche")
-        list.addView(button("Protokoll kopieren") {
+        add(button("Protokoll kopieren") {
             val version = packageManager.getPackageInfo(packageName, 0).versionName
             val text = "IRL Cam $version, Puffer ${settings.bufferMs} ms, ${if (settings.fullHd) "1080p" else "720p"}\n${EventLog.text()}"
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("IRL Cam", text))
@@ -123,11 +145,12 @@ class SettingsActivity : Activity() {
         })
 
         section("App")
-        list.addView(button("App beenden") { confirmQuit() }.apply { tint(RED) })
-        list.addView(label("Ohne Beenden läuft die App auch bei ausgeschaltetem Bildschirm weiter.", 12f, Color.LTGRAY))
+        add(button("App beenden") { confirmQuit() }.apply { tint(RED) })
+        add(label("Ohne Beenden läuft die App auch bei ausgeschaltetem Bildschirm weiter.", 12f, Color.LTGRAY))
 
         section("Info")
-        list.addView(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))
+        add(label("Installiert: ${packageManager.getPackageInfo(packageName, 0).versionName}"))
+        add(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))
     }
 
     private fun confirmQuit() {
@@ -148,8 +171,27 @@ class SettingsActivity : Activity() {
             .show()
     }
 
+    private lateinit var card: LinearLayout
+
+    /** Jeder Abschnitt ist eine Karte; [add] füllt immer die aktuelle. */
     private fun section(title: String) {
-        list.addView(label(title, 18f, Color.rgb(169, 112, 255)).apply { setPadding(0, dp(18), 0, dp(6)) })
+        list.addView(label(title.uppercase(), 12f, ACCENT_LIGHT).apply {
+            letterSpacing = 0.08f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(4), 0, 0, 0)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(22)
+            bottomMargin = dp(8)
+        })
+        card = column().apply {
+            background = rounded(SURFACE, 16)
+            setPadding(dp(16), dp(8), dp(16), dp(16))
+        }
+        list.addView(card)
+    }
+
+    private fun add(view: View, top: Int = 8) {
+        card.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
     }
 
     private fun field(
@@ -161,10 +203,13 @@ class SettingsActivity : Activity() {
         multiline: Boolean = false,
         signed: Boolean = false
     ) {
-        list.addView(label(title, 12f, Color.LTGRAY))
-        list.addView(EditText(this).apply {
+        add(label(title, 12f, MUTED), 14)
+        add(EditText(this).apply {
             if (!multiline) setSingleLine()
+            textSize = 15f
             setTextColor(Color.WHITE)
+            background = rounded(SURFACE2, 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             inputType = when {
                 multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 signed -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -180,7 +225,7 @@ class SettingsActivity : Activity() {
                     settings.prefs.edit().putString(key, s.toString()).apply()
                 }
             })
-        })
+        }, 4)
     }
 
     /** Kleines Infopanel: welche Variable wie geschrieben wird. */
@@ -192,16 +237,18 @@ class SettingsActivity : Activity() {
             else -> "Angemeldet als $login. Zuschauer, Follower und Abos werden jede Minute abgefragt."
         }
         val lines = Variables.LEGEND.joinToString("\n") { (name, meaning) -> "$name  =  $meaning" }
-        list.addView(label("Variablen\n$lines\n\nBeispiel: {follower} Follower · {bitrate} kbps\n$hint", 12f, Color.LTGRAY).apply {
-            setBackgroundColor(Color.rgb(39, 39, 42))
+        add(label("Variablen\n$lines\n\nBeispiel: {follower} Follower · {bitrate} kbps\n$hint", 12f, Color.LTGRAY).apply {
+            background = rounded(SURFACE2, 10)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setTextIsSelectable(true)
         })
     }
 
     private fun check(key: String, title: String, default: Boolean = false) {
-        list.addView(CheckBox(this).apply {
+        add(Switch(this).apply {
             text = title
+            textSize = 15f
+            setPadding(0, dp(6), 0, dp(6))
             setTextColor(Color.WHITE)
             isChecked = settings.prefs.getBoolean(key, default)
             setOnCheckedChangeListener { _, value -> settings.prefs.edit().putBoolean(key, value).apply() }
@@ -210,8 +257,10 @@ class SettingsActivity : Activity() {
 
     private fun position(key: String, default: Int) {
         val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, OverlayRenderer.POSITIONS)
-        spinner.setBackgroundColor(Color.LTGRAY)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, OverlayRenderer.POSITIONS)
+            .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        spinner.background = rounded(SURFACE2, 10)
+        spinner.setPadding(dp(8), dp(6), dp(8), dp(6))
         spinner.setSelection(settings.prefs.getInt(key, default))
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
@@ -219,7 +268,8 @@ class SettingsActivity : Activity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        list.addView(spinner)
+        add(label("Position", 12f, MUTED), 10)
+        add(spinner, 4)
     }
 
     /** Sucht 10 Sekunden nach DJI-Geräten (Hersteller-Kennung 0x08AA). */

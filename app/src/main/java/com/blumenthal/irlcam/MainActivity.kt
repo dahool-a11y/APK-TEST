@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,6 +16,7 @@ import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.View
@@ -23,7 +25,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,14 +33,14 @@ import com.blumenthal.irlcam.dji.DjiDeviceState
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
-    private lateinit var cameraButton: Button
+    private lateinit var cameraTool: ToolButton
     private lateinit var liveButton: Button
-    private lateinit var micButton: ImageButton
-    private lateinit var speakerButton: ImageButton
+    private lateinit var micTool: ToolButton
+    private lateinit var speakerTool: ToolButton
     private lateinit var levelBar: LevelBar
-    private lateinit var chatButton: Button
-    private lateinit var settingsButton: Button
-    private lateinit var speakButton: Button
+    private lateinit var chatTool: ToolButton
+    private lateinit var settingsTool: ToolButton
+    private lateinit var speakTool: ToolButton
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
     // Für den Wechsel zwischen Quer- und Hochformat
     private lateinit var root: LinearLayout
     private lateinit var cameraColumn: LinearLayout
-    private lateinit var header: LinearLayout
+    private lateinit var hud: FrameLayout
     private lateinit var frame: FrameLayout
     private lateinit var preview: PreviewView
     private lateinit var buttonRow: LinearLayout
@@ -63,7 +64,6 @@ class MainActivity : Activity() {
     private lateinit var portraitStatus: TextView
     private lateinit var portraitLevel: LevelBar
     private var chatWanted = true
-    private var statusLines = 0
     private var silentSince = 0L
     private var portrait = false
 
@@ -77,9 +77,12 @@ class MainActivity : Activity() {
     }
 
     private fun buildLayout(): View {
-        status = label("", 13f).apply {
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+        // Status liegt als Einblendung im Kamerabild: so verschiebt sich nie etwas
+        status = label("", 12f).apply {
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = rounded(Color.argb(150, 0, 0, 0), 10)
             ellipsize = TextUtils.TruncateAt.END
+            maxLines = 8
         }
 
         preview = PreviewView(this)
@@ -94,42 +97,55 @@ class MainActivity : Activity() {
         frame = FrameLayout(this)
         frame.addView(preview, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
 
-        cameraButton = button("Kamera") {
+        cameraTool = ToolButton(this, R.drawable.camera, "Kamera", "Kamera verbinden oder trennen") {
             if (Engine.cameraActive) Engine.disconnectCamera() else Engine.connectCamera()
         }
-        liveButton = button("LIVE gehen") { toggleLive() }
-        micButton = iconButton(R.drawable.mic, "Mikrofon") { Engine.muted = !Engine.muted }
-        speakerButton = iconButton(R.drawable.speaker, "Kameraton abhören") { Engine.monitoring = !Engine.monitoring }
-        speakButton = button("TTS aus") { Engine.speaking = !Engine.speaking }
-        chatButton = button("Chat") {
+        liveButton = button("LIVE gehen") { toggleLive() }.apply {
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        micTool = ToolButton(this, R.drawable.mic, "Mikro", "Mikrofon stumm schalten") { Engine.muted = !Engine.muted }
+        speakerTool = ToolButton(this, R.drawable.speaker, "Hören", "Kameraton abhören") { Engine.monitoring = !Engine.monitoring }
+        speakTool = ToolButton(this, R.drawable.tts, "TTS", "Chat vorlesen") { Engine.speaking = !Engine.speaking }
+        chatTool = ToolButton(this, R.drawable.chat, "Chat", "Chat ein- oder ausblenden") {
             chatWanted = !chatWanted
             chatPanel.visibility = if (chatWanted) View.VISIBLE else View.GONE
             refresh()
         }
-        settingsButton = button("Setup") { startActivity(Intent(this, SettingsActivity::class.java)) }
+        settingsTool = ToolButton(this, R.drawable.settings, "Setup", "Einstellungen") {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         cameraColumn = column()
         levelBar = LevelBar(this)
-        header = LinearLayout(this).apply {
+        val levelPill = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(status, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(label("Ton", 11f, Color.LTGRAY))
-            addView(levelBar, LinearLayout.LayoutParams(dp(64), dp(6)).apply {
-                marginStart = dp(6)
-                marginEnd = dp(8)
-            })
+            background = rounded(Color.argb(150, 0, 0, 0), 10)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            addView(label("Ton", 11f, MUTED))
+            addView(levelBar, LinearLayout.LayoutParams(dp(64), dp(6)).apply { marginStart = dp(8) })
         }
-        cameraColumn.addView(header)
+        hud = FrameLayout(this).apply {
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { marginEnd = dp(110) })
+            addView(levelPill, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+        }
+        frame.addView(hud, FrameLayout.LayoutParams(-1, -1))
         cameraColumn.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        val buttons = listOf(cameraButton, liveButton, speakButton, chatButton, settingsButton)
-        buttons.forEach {
-            it.textSize = 12f
-            it.setPadding(dp(2), 0, dp(2), 0)
-            it.minWidth = 0
-            it.minimumWidth = 0
+
+        buttonRow = LinearLayout(this).apply {
+            background = rounded(SURFACE, 20)
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            listOf(cameraTool, micTool, speakerTool, speakTool, chatTool).forEach {
+                addView(it, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            addView(liveButton, LinearLayout.LayoutParams(0, dp(48), 1.8f).apply {
+                marginStart = dp(6)
+                marginEnd = dp(6)
+            })
+            addView(settingsTool, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        buttonRow = row(this, cameraButton, liveButton, micButton, speakerButton, speakButton, chatButton, settingsButton)
-        cameraColumn.addView(buttonRow)
+        cameraColumn.addView(buttonRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
 
         // Nur im Hochformat sichtbar: Kurzstatus neben dem kleinen Kamerabild
         portraitStatus = label("", 14f)
@@ -142,13 +158,19 @@ class MainActivity : Activity() {
         }
         frame.addView(portraitInfo)
 
-        chatText = label("", 14f).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        chatText = label("", 14f).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
         chatScroll = ScrollView(this).apply { addView(chatText) }
         chatInput = EditText(this).apply {
-            hint = "Nachricht"
+            hint = "Nachricht schreiben"
             setSingleLine()
+            textSize = 14f
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
+            setHintTextColor(MUTED)
+            background = rounded(SURFACE2, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setOnEditorActionListener { _, _, _ ->
                 val value = text.toString().trim()
@@ -160,13 +182,13 @@ class MainActivity : Activity() {
             }
         }
         chatPanel = column().apply {
-            setBackgroundColor(Color.rgb(24, 24, 27))
+            background = rounded(SURFACE, 20)
             addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(chatInput)
+            addView(chatInput, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), dp(4), dp(8), dp(8)) })
         }
 
         root = LinearLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(BG)
             fitsSystemWindows = true
             addView(cameraColumn)
             addView(chatPanel)
@@ -187,7 +209,7 @@ class MainActivity : Activity() {
     private fun applyOrientation(config: Configuration) {
         portrait = config.orientation == Configuration.ORIENTATION_PORTRAIT
         val landscapeOnly = if (portrait) View.GONE else View.VISIBLE
-        header.visibility = landscapeOnly
+        hud.visibility = landscapeOnly
         buttonRow.visibility = landscapeOnly
         portraitInfo.visibility = if (portrait) View.VISIBLE else View.GONE
         chatPanel.visibility = if (portrait || chatWanted) View.VISIBLE else View.GONE
@@ -201,12 +223,12 @@ class MainActivity : Activity() {
             portraitInfo.layoutParams = FrameLayout.LayoutParams(screen - width, height, Gravity.END)
             frame.layoutParams = LinearLayout.LayoutParams(-1, height)
             cameraColumn.layoutParams = LinearLayout.LayoutParams(-1, -2)
-            chatPanel.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            chatPanel.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) }
         } else {
             preview.layoutParams = FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
             frame.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
             cameraColumn.layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
-            chatPanel.layoutParams = LinearLayout.LayoutParams(dp(230), -1)
+            chatPanel.layoutParams = LinearLayout.LayoutParams(dp(260), -1).apply { setMargins(0, dp(8), dp(8), dp(8)) }
         }
         chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
         refresh()
@@ -250,34 +272,28 @@ class MainActivity : Activity() {
         val now = SystemClock.elapsedRealtime()
         if (!Engine.receiving || level != null) silentSince = 0 else if (silentSince == 0L) silentSince = now
         val problem = if (silentSince != 0L && now - silentSince > 5_000) "${Engine.audioProblem()}  " else ""
-        // Feste Höhe, damit sich das Vorschaubild nie verschiebt
-        val lines = if (Engine.settings.showDiagnostics) 6 else 2
-        if (lines != statusLines) {
-            statusLines = lines
-            status.setLines(lines)
-        }
         val measured = if (Engine.settings.showDiagnostics && Engine.diagnosticsText.isNotEmpty()) "\n${Engine.diagnosticsText}" else ""
         status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}$measured"
-        cameraButton.text = if (Engine.cameraActive) "Kamera aus" else "Kamera an"
         liveButton.text = if (Engine.live) "Stop" else "LIVE gehen"
-        speakButton.text = if (Engine.speaking) "TTS an" else "TTS aus"
-        cameraButton.setActive(Engine.cameraActive)
-        liveButton.setActive(Engine.live)
-        micButton.tint(if (Engine.muted) RED else GREY)
-        speakerButton.tint(if (Engine.monitoring) GREEN else GREY)
-        speakButton.setActive(Engine.speaking)
-        chatButton.setActive(chatWanted)
-        settingsButton.setActive(false)
+        liveButton.tint(if (Engine.live) RED else ACCENT)
+        cameraTool.set(if (Engine.cameraActive) GREEN else GREY)
+        micTool.set(if (Engine.muted) RED else GREY, if (Engine.muted) R.drawable.mic_off else R.drawable.mic)
+        speakerTool.set(if (Engine.monitoring) GREEN else GREY)
+        speakTool.set(if (Engine.speaking) GREEN else GREY)
+        chatTool.set(if (chatWanted) GREEN else GREY)
+        settingsTool.set(GREY)
     }
 
     private fun refreshChat() {
         val text = SpannableStringBuilder(Engine.chatStatus)
+        text.setSpan(ForegroundColorSpan(MUTED), 0, text.length, 0)
         for (message in Engine.chatMessages) {
             text.append("\n")
             val start = text.length
             text.append(message.name)
             val color = runCatching { Color.parseColor(message.color) }.getOrDefault(Color.rgb(169, 112, 255))
             text.setSpan(ForegroundColorSpan(color), start, text.length, 0)
+            text.setSpan(StyleSpan(Typeface.BOLD), start, text.length, 0)
             text.append(": ").append(message.text)
         }
         // Nur mitscrollen, wenn man nicht gerade ältere Nachrichten liest
