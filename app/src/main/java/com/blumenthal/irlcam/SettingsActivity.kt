@@ -37,6 +37,7 @@ import android.widget.Switch
 import android.widget.Toast
 import com.blumenthal.irlcam.media.EventLog
 import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.update.UpdateDialog
 import com.blumenthal.irlcam.overlay.Variables
 import kotlin.concurrent.thread
 
@@ -144,12 +145,16 @@ class SettingsActivity : Activity() {
             toast("${EventLog.size()} Einträge kopiert. Jetzt in den Chat einfügen.")
         })
 
+        section("App-Update")
+        add(label("Installiert: ${packageManager.getPackageInfo(packageName, 0).versionName}"))
+        add(button("Nach Update suchen") { UpdateDialog.check(this, silent = false) }, 10)
+        add(label("Die App prüft nie von selbst. Während eines Streams wird nicht installiert.", 12f, MUTED))
+
         section("App")
         add(button("App beenden") { confirmQuit() }.apply { tint(RED) })
         add(label("Ohne Beenden läuft die App auch bei ausgeschaltetem Bildschirm weiter.", 12f, Color.LTGRAY))
 
         section("Info")
-        add(label("Installiert: ${packageManager.getPackageInfo(packageName, 0).versionName}"))
         add(label("Kamerasteuerung aus dji-remote (MIT, © 2026 Dmytro Antonov), basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).", 12f, Color.LTGRAY))
     }
 

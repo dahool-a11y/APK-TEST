@@ -267,14 +267,14 @@ class MainActivity : Activity() {
         levelBar.level = level
         portraitLevel.level = level
         val live = if (Engine.live) "● ${Engine.liveStatus}$upload" else "offline"
-        portraitStatus.text = "$live\nKamera: $camera" + if (Engine.muted) "\nMikrofon AUS" else ""
+        setIfChanged(portraitStatus, "$live\nKamera: $camera" + if (Engine.muted) "\nMikrofon AUS" else "")
         // Erst warnen, wenn länger kein Ton kommt; kurze Aussetzer nicht
         val now = SystemClock.elapsedRealtime()
         if (!Engine.receiving || level != null) silentSince = 0 else if (silentSince == 0L) silentSince = now
         val problem = if (silentSince != 0L && now - silentSince > 5_000) "${Engine.audioProblem()}  " else ""
         val measured = if (Engine.settings.showDiagnostics && Engine.diagnosticsText.isNotEmpty()) "\n${Engine.diagnosticsText}" else ""
-        status.text = "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}$measured"
-        liveButton.text = if (Engine.live) "Stop" else "LIVE gehen"
+        setIfChanged(status, "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}$measured")
+        setIfChanged(liveButton, if (Engine.live) "Stop" else "LIVE gehen")
         liveButton.tint(if (Engine.live) RED else ACCENT)
         cameraTool.set(if (Engine.cameraActive) GREEN else GREY)
         micTool.set(if (Engine.muted) RED else GREY, if (Engine.muted) R.drawable.mic_off else R.drawable.mic)
@@ -282,6 +282,10 @@ class MainActivity : Activity() {
         speakTool.set(if (Engine.speaking) GREEN else GREY)
         chatTool.set(if (chatWanted) GREEN else GREY)
         settingsTool.set(GREY)
+    }
+
+    private fun setIfChanged(view: TextView, text: String) {
+        if (view.text.toString() != text) view.text = text
     }
 
     private fun refreshChat() {

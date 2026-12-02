@@ -8,6 +8,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.BatteryManager
 import android.os.Handler
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -121,6 +124,14 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private var statsGeneration = 0
     private var liveSince = 0L
     private var shownText = ""
+    private var shownKey = ""
+
+    /** Alles, was im Overlay sichtbar ist. Gleicher Schlüssel = gleiches Bild, also nicht neu zeichnen. */
+    private fun overlayKey(): String = buildString {
+        if (settings.clockEnabled) append(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date()))
+        append('|').append(shownText)
+        if (settings.chatOverlay) chatMessages.takeLast(6).forEach { append('|').append(it.name).append(it.text).append(it.color) }
+    }
 
     val statsProblem: String
         get() = stats.problem
@@ -638,6 +649,9 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             }
             if (!overlay.hasContent()) return
             shownText = overlayText()
+            val key = overlayKey()
+            if (!recreate && filter != null && key == shownKey) return
+            shownKey = key
             val image = overlay.render(chatMessages, shownText)
             val current = filter
             if (current == null) {

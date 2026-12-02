@@ -144,6 +144,7 @@ class LevelBar(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var level: Int? = null
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }

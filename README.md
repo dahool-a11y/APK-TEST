@@ -48,7 +48,7 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 - Mikrofon-Symbol: grau = Ton geht in den Stream, rot = stumm.
 - Lautsprecher-Symbol: grau = aus, grün = Kameraton wird am Handy abgespielt (nur mit Kopfhörer).
 - "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen.
-- Updates: vorerst von Hand über den Download-Link (Update-Funktion ist ausgebaut).
+- Updates: Setup → "Nach Update suchen". Die App prüft nie von selbst und installiert nicht während eines Streams. Beim ersten Mal muss die Installation für IRL Cam erlaubt werden.
 
 ## Hochkant
 
