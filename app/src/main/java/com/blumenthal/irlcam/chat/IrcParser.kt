@@ -1,6 +1,9 @@
 package com.blumenthal.irlcam.chat
 
-data class ChatMessage(val id: String, val user: String, val name: String, val text: String, val color: String)
+data class ChatMessage(val id: String, val user: String, val name: String, val text: String, val color: String,
+    /** Hinweis der App (z. B. Alert), kein echter Chat: wird nicht vorgelesen und nicht ins Stream-Overlay gezeichnet. */
+    val system: Boolean = false
+)
 
 data class IrcLine(
     val tags: Map<String, String>,

@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private lateinit var chatTool: ToolButton
     private lateinit var settingsTool: ToolButton
     private lateinit var speakTool: ToolButton
+    private lateinit var alertsTool: ToolButton
+    private lateinit var portraitAlerts: ToolButton
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -107,6 +109,8 @@ class MainActivity : Activity() {
         micTool = ToolButton(this, R.drawable.mic, "Mikro", "Mikrofon stumm schalten") { Engine.muted = !Engine.muted }
         speakerTool = ToolButton(this, R.drawable.speaker, "Hören", "Kameraton abhören") { Engine.monitoring = !Engine.monitoring }
         speakTool = ToolButton(this, R.drawable.tts, "TTS", "Chat vorlesen") { Engine.speaking = !Engine.speaking }
+        alertsTool = ToolButton(this, R.drawable.bell, "Alerts", "Alert-Töne stumm schalten") { Engine.alertsMuted = !Engine.alertsMuted }
+        portraitAlerts = ToolButton(this, R.drawable.bell, "Alerts", "Alert-Töne stumm schalten") { Engine.alertsMuted = !Engine.alertsMuted }
         chatTool = ToolButton(this, R.drawable.chat, "Chat", "Chat ein- oder ausblenden") {
             chatWanted = !chatWanted
             chatPanel.visibility = if (chatWanted) View.VISIBLE else View.GONE
@@ -136,7 +140,7 @@ class MainActivity : Activity() {
         buttonRow = LinearLayout(this).apply {
             background = rounded(SURFACE, 20)
             setPadding(dp(6), dp(8), dp(6), dp(8))
-            listOf(cameraTool, micTool, speakerTool, speakTool, chatTool).forEach {
+            listOf(cameraTool, micTool, speakerTool, speakTool, alertsTool, chatTool).forEach {
                 addView(it, LinearLayout.LayoutParams(0, -2, 1f))
             }
             addView(liveButton, LinearLayout.LayoutParams(0, dp(48), 1.8f).apply {
@@ -155,6 +159,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(12), 0)
             addView(portraitStatus)
             addView(portraitLevel, LinearLayout.LayoutParams(dp(64), dp(6)).apply { topMargin = dp(8) })
+            addView(portraitAlerts, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
         }
         frame.addView(portraitInfo)
 
@@ -281,6 +286,10 @@ class MainActivity : Activity() {
         speakerTool.set(if (Engine.monitoring) GREEN else GREY)
         speakTool.set(if (Engine.speaking) GREEN else GREY)
         chatTool.set(if (chatWanted) GREEN else GREY)
+        val bell = if (Engine.alertsMuted) R.drawable.bell_off else R.drawable.bell
+        val bellColor = if (Engine.alertsMuted) RED else GREEN
+        alertsTool.set(bellColor, bell)
+        portraitAlerts.set(bellColor, bell)
         settingsTool.set(GREY)
     }
 
@@ -294,6 +303,12 @@ class MainActivity : Activity() {
         for (message in Engine.chatMessages) {
             text.append("\n")
             val start = text.length
+            if (message.system) {
+                text.append("🔔 ").append(message.text)
+                text.setSpan(ForegroundColorSpan(ACCENT_LIGHT), start, text.length, 0)
+                text.setSpan(StyleSpan(Typeface.ITALIC), start, text.length, 0)
+                continue
+            }
             text.append(message.name)
             val color = runCatching { Color.parseColor(message.color) }.getOrDefault(Color.rgb(169, 112, 255))
             text.setSpan(ForegroundColorSpan(color), start, text.length, 0)

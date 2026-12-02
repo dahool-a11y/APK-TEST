@@ -131,7 +131,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private fun overlayKey(): String = buildString {
         if (settings.clockEnabled) append(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date()))
         append('|').append(shownText)
-        if (settings.chatOverlay) chatMessages.takeLast(6).forEach { append('|').append(it.name).append(it.text).append(it.color) }
+        if (settings.chatOverlay) chatMessages.filter { !it.system }.takeLast(6).forEach { append('|').append(it.name).append(it.text).append(it.color) }
     }
 
     val statsProblem: String
@@ -595,18 +595,33 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         created.start()
     }
 
+    /** Alerts stumm: keine Töne, die Meldungen im Chat bleiben. Bleibt auch nach einem Neustart erhalten. */
+    var alertsMuted: Boolean
+        get() = settings.prefs.getBoolean("alertsMuted", false)
+        set(value) {
+            settings.prefs.edit().putBoolean("alertsMuted", value).apply()
+            if (value) sounds.stop()
+            changed()
+        }
+
     fun playRewardSound(local: String) = sounds.playFile(EventSounds.rewardFile(app, local))
 
     private fun handleEvent(kind: String, who: String, detail: String, id: String) {
-        report(
-            when (kind) {
-                "follow" -> "Neuer Follower: $who"
-                "sub" -> "Neues Abo: $who $detail".trim()
-                "cheer" -> "$who: $detail"
-                "raid" -> "Raid von $who ($detail)"
-                else -> "$who löst ein: $detail"
-            }
+        val text = when (kind) {
+            "follow" -> "Neuer Follower: $who"
+            "sub" -> "Neues Abo: $who $detail".trim()
+            "cheer" -> "$who: $detail"
+            "raid" -> "Raid von $who ($detail)"
+            else -> "$who löst ein: $detail"
+        }
+        report(text)
+        // Im Chat sichtbar (auch bei stummen Alerts), aber nie vorgelesen
+        chatMessages.add(
+            ChatMessage("event-${SystemClock.elapsedRealtime()}", "", "", text + if (alertsMuted) " (Ton aus)" else "", "#B994FF", true)
         )
+        while (chatMessages.size > 100) chatMessages.removeAt(0)
+        chatChanged()
+        if (alertsMuted) return
         if (kind == "redeem") {
             // Eigene Belohnung mit eigenem Ton, sonst der allgemeine Kanalpunkte-Ton
             val reward = settings.rewards.firstOrNull { it.id == id }
@@ -712,7 +727,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             val key = overlayKey()
             if (!recreate && filter != null && key == shownKey) return
             shownKey = key
-            val image = overlay.render(chatMessages, shownText)
+            val image = overlay.render(chatMessages.filter { !it.system }, shownText)
             val current = filter
             if (current == null) {
                 val created = ImageFilterRender()
