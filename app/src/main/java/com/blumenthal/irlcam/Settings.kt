@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import java.io.File
 
 /** Alle Einstellungen, nur lokal auf dem Handy gespeichert. */
+/** Öffentliche Client-ID der bei Twitch registrierten Anwendung "IRL Cam 2" (Typ: öffentlich, ohne Secret). */
+const val DEFAULT_CLIENT_ID = "bp7ln9lt5lbvvxsc4cqc0gfyz90tcy"
+
 class Settings(context: Context) {
     val prefs: SharedPreferences = context.getSharedPreferences("irlcam", Context.MODE_PRIVATE)
     val logoFile = File(context.filesDir, "logo.png")
@@ -47,7 +50,8 @@ class Settings(context: Context) {
     val cameraBitrateKbps get() =
         string("cameraBitrate").toIntOrNull()?.coerceIn(1500, 8000) ?: if (fullHd) 6000 else 4000
     val channel get() = string("channel").trim().removePrefix("#").lowercase().filter { it.isLetterOrDigit() || it == '_' }
-    val clientId get() = string("clientId").trim()
+    /** Eigene Client-ID (optional); leer = die in der App eingebaute. */
+    val clientId get() = string("clientId").trim().ifEmpty { DEFAULT_CLIENT_ID }
 
     val logoEnabled get() = prefs.getBoolean("logoEnabled", false)
     val logoPosition get() = prefs.getInt("logoPosition", 2)

@@ -109,7 +109,7 @@ class SettingsActivity : Activity() {
 
         section("Chat")
         field("channel", "Kanalname")
-        field("clientId", "Client-ID (zum Selbstschreiben und für Zuschauer/Follower/Abos)")
+        field("clientId", "Eigene Client-ID (optional, leer = die eingebaute der App)")
         val login = settings.prefs.getString("chatLogin", null)
         if (login == null) {
             add(button("Bei Twitch anmelden") { login() })
@@ -440,7 +440,6 @@ class SettingsActivity : Activity() {
 
     private fun login() {
         val clientId = settings.clientId
-        if (clientId.isEmpty()) return toast("Erst die Client-ID eintragen (siehe Anleitung)")
         val run = ++loginRun
         thread {
             try {
@@ -449,9 +448,17 @@ class SettingsActivity : Activity() {
                     if (isDestroyed) return@runOnUiThread
                     AlertDialog.Builder(this)
                         .setTitle("Code: ${code.userCode}")
-                        .setMessage("Seite öffnen, Code bestätigen und dann zur App zurückkehren.")
+                        .setMessage("Seite öffnen, Code eingeben, bestätigen und dann zur App zurückkehren.\n\n${code.url}\n\nÖffnet sich die Twitch-App statt des Browsers, die Adresse im Browser eintippen.")
+                        .setNeutralButton("Code kopieren") { _, _ ->
+                            getSystemService(ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText("Twitch-Code", code.userCode))
+                            toast("Code kopiert")
+                        }
                         .setPositiveButton("Seite öffnen") { _, _ ->
-                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.url))) }
+                            val view = Intent(Intent.ACTION_VIEW, Uri.parse(code.url))
+                            // Zuerst im Browser versuchen, damit nicht die Twitch-App die Adresse abfängt
+                            runCatching { startActivity(Intent(view).setPackage("com.android.chrome")) }
+                                .recoverCatching { startActivity(view) }
                                 .onFailure { toast(code.url) }
                         }
                         .show()

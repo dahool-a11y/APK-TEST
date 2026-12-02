@@ -32,10 +32,9 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 3. Passt alles: Testmodus ausschalten.
 4. Zum Beenden: "Stop", dann "Kamera aus".
 
-## 4. Twitch-Anmeldung (optional: selbst schreiben, Zuschauer/Follower/Abos)
-1. https://dev.twitch.tv/console/apps → Anwendung registrieren (Zwei-Faktor-Anmeldung bei Twitch nötig).
-   OAuth Redirect: `http://localhost`, Kategorie: Chat Bot, Client-Typ: Öffentlich.
-2. Client-ID in der App eintragen → "Bei Twitch anmelden" → Code im Browser bestätigen → zur App zurück.
+## 4. Twitch-Anmeldung (optional: selbst schreiben, Zuschauer/Follower/Abos, Töne, Belohnungen)
+- Setup → Chat → "Bei Twitch anmelden" → Code auf twitch.tv/activate eingeben und bestätigen → zur App zurück. Der Kanal wird automatisch auf dein Konto gesetzt.
+- Die Client-ID der Anwendung "IRL Cam 2" ist in der App eingebaut. Eine eigene (Anwendung bei dev.twitch.tv/console registrieren, Client-Typ: Öffentlich, OAuth Redirect `http://localhost`) kannst du optional im Feld "Eigene Client-ID" eintragen.
 
 ## 5. Overlays
 - Bild/Logo (PNG mit Transparenz), Texteinblendung (bis 6 Zeilen), Uhrzeit, Chat. Position je Ecke wählbar.

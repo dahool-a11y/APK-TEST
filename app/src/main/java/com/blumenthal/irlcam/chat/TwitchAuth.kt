@@ -38,7 +38,8 @@ class TwitchAuth(private val prefs: SharedPreferences) {
         if (status == 200) {
             store(json)
             val login = validate(json.getString("access_token")) ?: error("Token ungültig")
-            prefs.edit().putString("chatLogin", login).apply()
+            // Der Kanal ist das angemeldete Konto: Ereignisse und Belohnungen gibt es nur dort
+            prefs.edit().putString("chatLogin", login).putString("channel", login).apply()
             return true
         }
         val message = json.optString("message")
@@ -52,7 +53,7 @@ class TwitchAuth(private val prefs: SharedPreferences) {
         val token = prefs.getString("chatToken", null) ?: return null
         validate(token)?.let { return it to token }
         val refresh = prefs.getString("chatRefresh", null) ?: return null
-        val clientId = prefs.getString("clientId", "").orEmpty()
+        val clientId = prefs.getString("clientId", "").orEmpty().trim().ifEmpty { com.blumenthal.irlcam.DEFAULT_CLIENT_ID }
         val (status, json) = post(
             "token",
             mapOf("client_id" to clientId, "grant_type" to "refresh_token", "refresh_token" to refresh)
