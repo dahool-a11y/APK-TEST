@@ -123,6 +123,18 @@ class SettingsActivity : Activity() {
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
         add(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
 
+        section("Töne bei Ereignissen")
+        add(label(
+            "Spielt am Handy einen Ton ab, wenn in deinem Kanal etwas passiert. Braucht die Anmeldung oben " +
+                "und gilt nur für den eigenen Kanal. Nach diesem Update einmal ab- und neu anmelden. " +
+                "Kanalpunkte, Bits und Abos gibt es erst ab Affiliate." +
+                (Engine.eventsStatus.takeIf { it.isNotEmpty() }?.let { "\n\nStatus: $it" } ?: ""),
+            12f, MUTED
+        ))
+        for ((index, kind) in EventSounds.KINDS.withIndex()) soundRow(index, kind.first, kind.second)
+        field("soundVolume", "Lautstärke der Töne in % (0–100)", "80", numeric = true)
+        field("redeemFilter", "Kanalpunkte: nur Belohnung mit diesem Namen (leer = alle)")
+
         section("Overlays (werden mitgesendet)")
         check("logoEnabled", "Bild/Logo")
         add(button(if (settings.logoFile.exists()) "Anderes Bild wählen" else "Bild wählen") {
@@ -234,6 +246,26 @@ class SettingsActivity : Activity() {
                 }
             })
         }, 4)
+    }
+
+    private fun soundRow(index: Int, kind: String, title: String) {
+        val file = EventSounds.file(this, kind)
+        add(label(title + if (file.exists()) "  ✓" else "", 14f, Color.WHITE), 14)
+        add(LinearLayout(this).apply {
+            addView(button(if (file.exists()) "Ändern" else "Datei wählen") {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                startActivityForResult(intent, PICK_SOUND + index)
+            }, LinearLayout.LayoutParams(0, -2, 2f))
+            if (file.exists()) {
+                addView(button("Test") { Engine.playTestSound(kind) },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+                addView(button("Entfernen") {
+                    file.delete()
+                    Engine.applySettings()
+                    build()
+                }, LinearLayout.LayoutParams(0, -2, 1.3f).apply { marginStart = dp(8) })
+            }
+        }, 6)
     }
 
     /** Kleines Infopanel: welche Variable wie geschrieben wird. */
@@ -364,7 +396,27 @@ class SettingsActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data ?: return
-        if (requestCode != PICK_IMAGE || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
+        val soundIndex = requestCode - PICK_SOUND
+        if (soundIndex in EventSounds.KINDS.indices) {
+            try {
+                val target = EventSounds.file(this, EventSounds.KINDS[soundIndex].first)
+                target.parentFile?.mkdirs()
+                contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+                if (target.length() > 5_000_000) {
+                    target.delete()
+                    toast("Datei zu groß (höchstens 5 MB)")
+                } else {
+                    Engine.applySettings()
+                    Engine.playTestSound(EventSounds.KINDS[soundIndex].first)
+                }
+                build()
+            } catch (e: Exception) {
+                toast("Datei nicht lesbar: ${e.message}")
+            }
+            return
+        }
+        if (requestCode != PICK_IMAGE) return
         try {
             val image = contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
             if (image == null) return toast("Bild nicht lesbar (PNG oder JPG)")
@@ -387,5 +439,6 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val PICK_IMAGE = 2
+        const val PICK_SOUND = 10
     }
 }

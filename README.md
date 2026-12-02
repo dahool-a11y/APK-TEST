@@ -86,3 +86,9 @@ basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
 - Den Twitch-Stream-Key trägst du im Relay als Push-Ziel ein, nicht in der App. Chat und Zuschauerzahlen laufen weiter direkt über Twitch.
 - Das Video bleibt H.264, weil Twitch kein HEVC annimmt. SRT spart keine Bandbreite, hilft aber bei schwankendem Mobilfunk.
 - Schalter aus = direkt zu Twitch (RTMPS) wie bisher.
+
+## Töne bei Ereignissen
+- Setup → "Töne bei Ereignissen": je Ereignis (Follower, Abo, Bits, Raid, Kanalpunkte) eine Tondatei vom Handy wählen. Sie wird am Handy abgespielt, nicht in den Stream gemischt.
+- Voraussetzung: bei Twitch angemeldet, Kanal = eigener Kanal. Nach diesem Update einmal ab- und neu anmelden (neue Berechtigungen).
+- Kanalpunkte, Bits und Abos gibt es nur ab Affiliate. Bei Kanalpunkten kann man auf eine Belohnung per Namen filtern.
+- Technik: Twitch EventSub über WebSocket, ohne Abfrage im Minutentakt. Nur aktiv, wenn mindestens ein Ton gewählt ist.

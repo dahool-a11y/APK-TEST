@@ -19,6 +19,7 @@ import com.blumenthal.irlcam.chat.ChatMessage
 import com.blumenthal.irlcam.chat.ChatSpeaker
 import com.blumenthal.irlcam.chat.TwitchAuth
 import com.blumenthal.irlcam.chat.TwitchChat
+import com.blumenthal.irlcam.chat.TwitchEvents
 import com.blumenthal.irlcam.chat.TwitchStats
 import com.blumenthal.irlcam.dji.DjiDevice
 import com.blumenthal.irlcam.dji.DjiDeviceDelegate
@@ -216,6 +217,11 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private var initialized = false
+    private lateinit var sounds: EventSounds
+    private var events: TwitchEvents? = null
+    private var eventsKey = ""
+    var eventsStatus = ""
+        private set
 
     fun init(context: Context) {
         if (initialized) return
@@ -223,6 +229,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         settings = Settings(app)
         auth = TwitchAuth(settings.prefs)
         overlay = OverlayRenderer(settings)
+        sounds = EventSounds(app, settings)
         stream = GenericStream(app, this, video, audio)
         // Bleibt die Kamera kurz weg, wird das letzte Bild weiter gesendet
         stream.getGlInterface().setForceRender(true, 15)
@@ -306,6 +313,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         }
         clock.delayMs = settings.bufferMs
         restartChatIfNeeded()
+        restartEventsIfNeeded()
         updateOverlay(recreate = true)
     }
 
@@ -564,7 +572,47 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     // ---------- Chat ----------
 
+    fun playTestSound(kind: String) = sounds.play(kind)
+
+    private fun restartEventsIfNeeded(force: Boolean = false) {
+        val wanted = settings.channel.isNotEmpty() && settings.prefs.contains("chatToken") &&
+            EventSounds.anyConfigured(app)
+        val key = if (wanted) "${settings.channel}|${settings.prefs.getString("chatLogin", "")}" else ""
+        if (!force && key == eventsKey && events?.running != false) return
+        events?.stop()
+        events = null
+        eventsKey = key
+        eventsStatus = ""
+        if (!wanted) return
+        lateinit var created: TwitchEvents
+        created = TwitchEvents(auth, settings.clientId, settings.channel, object : TwitchEvents.Listener {
+            private fun onMain(block: () -> Unit) { main.post { if (events === created) block() } }
+            override fun onEvent(kind: String, who: String, detail: String) = onMain { handleEvent(kind, who, detail) }
+            override fun onStatus(text: String) = onMain { eventsStatus = text; EventLog.add(text) }
+            override fun onLog(text: String) = onMain { EventLog.add(text) }
+        })
+        events = created
+        created.start()
+    }
+
+    private fun handleEvent(kind: String, who: String, detail: String) {
+        if (kind == "redeem" && settings.redeemFilter.isNotEmpty() &&
+            !detail.contains(settings.redeemFilter, ignoreCase = true)
+        ) return
+        report(
+            when (kind) {
+                "follow" -> "Neuer Follower: $who"
+                "sub" -> "Neues Abo: $who $detail".trim()
+                "cheer" -> "$who: $detail"
+                "raid" -> "Raid von $who ($detail)"
+                else -> "$who löst ein: $detail"
+            }
+        )
+        sounds.play(kind)
+    }
+
     fun restartChat() {
+        restartEventsIfNeeded(force = true)
         resetStats() // nach An- oder Abmelden neu abfragen
         chat?.stop()
         chat = null
@@ -701,6 +749,9 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         runCatching { stopLive() }
         runCatching { camera?.stopLiveStream() }
         speaker?.stop()
+        sounds.stop()
+        events?.stop()
+        events = null
         monitoring = false
         chat?.stop()
         chat = null
