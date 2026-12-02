@@ -486,13 +486,15 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     fun startLive() {
         if (stream.isStreaming) return
-        if (settings.streamKey.isEmpty()) return report("Stream-Key fehlt (Einstellungen)")
+        val srt = settings.useSrt
+        if (srt && !settings.srtUrl.startsWith("srt://")) return report("SRT-Adresse fehlt oder beginnt nicht mit srt:// (Einstellungen)")
+        if (!srt && settings.streamKey.isEmpty()) return report("Stream-Key fehlt (Einstellungen)")
         if (preparedKey.isEmpty()) return report("Encoder nicht bereit")
         val suffix = if (settings.testMode) "?bandwidthtest=true" else ""
         try {
             adapter.setMaxBitrate(settings.bitrateKbps * 1000 + AUDIO_BITRATE)
             stream.getStreamClient().setReTries(1000)
-            stream.startStream("rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
+            stream.startStream(if (srt) settings.srtUrl else "rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
             live = true
             liveStatus = "verbinde …"
             updateOverlay(recreate = true)
@@ -522,7 +524,11 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             if (!live) return@post
             stream.getStreamClient().setReTries(1000)
             if (liveSince == 0L) liveSince = SystemClock.elapsedRealtime()
-            liveStatus = if (settings.testMode) "TEST (nicht öffentlich)" else "LIVE"
+            liveStatus = when {
+                settings.useSrt -> "LIVE (SRT)"
+                settings.testMode -> "TEST (nicht öffentlich)"
+                else -> "LIVE"
+            }
             changed()
         }
     }

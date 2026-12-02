@@ -80,3 +80,9 @@ Handy hochkant halten: oben ein kleines Kamerabild mit Kurzstatus, darunter nur 
 ## Lizenzen
 Kamerasteuerung: dji-remote (MIT, siehe app/src/main/java/com/blumenthal/irlcam/dji/LICENSE-dji-remote.txt),
 basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
+
+## SRT-Relay (z. B. irl.com.de)
+- Setup → Twitch → "Über SRT-Relay senden". Adresse im Format `srt://server:port?streamid=…` eintragen, wie sie der Relay vorgibt.
+- Den Twitch-Stream-Key trägst du im Relay als Push-Ziel ein, nicht in der App. Chat und Zuschauerzahlen laufen weiter direkt über Twitch.
+- Das Video bleibt H.264, weil Twitch kein HEVC annimmt. SRT spart keine Bandbreite, hilft aber bei schwankendem Mobilfunk.
+- Schalter aus = direkt zu Twitch (RTMPS) wie bisher.

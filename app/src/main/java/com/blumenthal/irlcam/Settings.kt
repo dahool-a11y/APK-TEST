@@ -17,6 +17,8 @@ class Settings(context: Context) {
     val phoneIp get() = string("phoneIp").trim()
     val fullHd get() = prefs.getBoolean("fullHd", false)
     val streamKey get() = string("streamKey").trim()
+    val useSrt get() = prefs.getBoolean("useSrt", false)
+    val srtUrl get() = string("srtUrl").trim()
     val testMode get() = prefs.getBoolean("testMode", true)
     val bitrateKbps get() = (string("bitrate", "3500").toIntOrNull() ?: 3500).coerceIn(800, 6000)
     /** Feinabgleich: positiv = Ton später, negativ = Ton früher. */
