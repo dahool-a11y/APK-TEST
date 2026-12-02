@@ -13,8 +13,9 @@ class EventSounds(private val context: Context, private val settings: Settings) 
     private val queue = ArrayDeque<File>()
     private var player: MediaPlayer? = null
 
-    fun play(kind: String) {
-        val file = file(context, kind)
+    fun play(kind: String) = playFile(file(context, kind))
+
+    fun playFile(file: File) {
         if (!file.exists() || queue.size >= 5) return
         queue.addLast(file)
         if (player == null) next()
@@ -67,10 +68,12 @@ class EventSounds(private val context: Context, private val settings: Settings) 
             "sub" to "Neues Abo oder Geschenk-Abo",
             "cheer" to "Bits",
             "raid" to "Raid",
-            "redeem" to "Kanalpunkte-Belohnung"
+            "redeem" to "Kanalpunkte (alle anderen Belohnungen)"
         )
 
         fun file(context: Context, kind: String) = File(File(context.filesDir, "sounds"), "$kind.snd")
-        fun anyConfigured(context: Context) = KINDS.any { file(context, it.first).exists() }
+        fun rewardFile(context: Context, local: String) = File(File(context.filesDir, "sounds"), "reward_$local.snd")
+        fun anyConfigured(context: Context) =
+            KINDS.any { file(context, it.first).exists() } || File(context.filesDir, "sounds").list().orEmpty().any { it.startsWith("reward_") }
     }
 }

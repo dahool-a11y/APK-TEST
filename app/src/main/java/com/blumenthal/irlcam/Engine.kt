@@ -587,7 +587,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         lateinit var created: TwitchEvents
         created = TwitchEvents(auth, settings.clientId, settings.channel, object : TwitchEvents.Listener {
             private fun onMain(block: () -> Unit) { main.post { if (events === created) block() } }
-            override fun onEvent(kind: String, who: String, detail: String) = onMain { handleEvent(kind, who, detail) }
+            override fun onEvent(kind: String, who: String, detail: String, id: String) = onMain { handleEvent(kind, who, detail, id) }
             override fun onStatus(text: String) = onMain { eventsStatus = text; EventLog.add(text) }
             override fun onLog(text: String) = onMain { EventLog.add(text) }
         })
@@ -595,10 +595,9 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         created.start()
     }
 
-    private fun handleEvent(kind: String, who: String, detail: String) {
-        if (kind == "redeem" && settings.redeemFilter.isNotEmpty() &&
-            !detail.contains(settings.redeemFilter, ignoreCase = true)
-        ) return
+    fun playRewardSound(local: String) = sounds.playFile(EventSounds.rewardFile(app, local))
+
+    private fun handleEvent(kind: String, who: String, detail: String, id: String) {
         report(
             when (kind) {
                 "follow" -> "Neuer Follower: $who"
@@ -608,7 +607,14 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 else -> "$who löst ein: $detail"
             }
         )
-        sounds.play(kind)
+        if (kind == "redeem") {
+            // Eigene Belohnung mit eigenem Ton, sonst der allgemeine Kanalpunkte-Ton
+            val reward = settings.rewards.firstOrNull { it.id == id }
+            val own = reward?.let { EventSounds.rewardFile(app, it.local) }
+            if (own != null && own.exists()) sounds.playFile(own) else sounds.play(kind)
+        } else {
+            sounds.play(kind)
+        }
     }
 
     fun restartChat() {

@@ -20,7 +20,24 @@ class Settings(context: Context) {
     val useSrt get() = prefs.getBoolean("useSrt", false)
     val srtUrl get() = string("srtUrl").trim()
     val soundVolume get() = (string("soundVolume", "80").toIntOrNull() ?: 80).coerceIn(0, 100)
-    val redeemFilter get() = string("redeemFilter").trim()
+
+    class Reward(val local: String, val id: String, val title: String, val cost: Int)
+
+    var rewards: List<Reward>
+        get() = runCatching {
+            val array = org.json.JSONArray(string("rewards", "[]"))
+            (0 until array.length()).map {
+                val o = array.getJSONObject(it)
+                Reward(o.getString("local"), o.getString("id"), o.getString("title"), o.getInt("cost"))
+            }
+        }.getOrDefault(emptyList())
+        set(value) {
+            val array = org.json.JSONArray()
+            value.forEach {
+                array.put(org.json.JSONObject().put("local", it.local).put("id", it.id).put("title", it.title).put("cost", it.cost))
+            }
+            prefs.edit().putString("rewards", array.toString()).apply()
+        }
     val testMode get() = prefs.getBoolean("testMode", true)
     val bitrateKbps get() = (string("bitrate", "3500").toIntOrNull() ?: 3500).coerceIn(800, 6000)
     /** Feinabgleich: positiv = Ton später, negativ = Ton früher. */

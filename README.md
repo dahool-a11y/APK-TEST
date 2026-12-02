@@ -90,5 +90,5 @@ basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
 ## Töne bei Ereignissen
 - Setup → "Töne bei Ereignissen": je Ereignis (Follower, Abo, Bits, Raid, Kanalpunkte) eine Tondatei vom Handy wählen. Sie wird am Handy abgespielt, nicht in den Stream gemischt.
 - Voraussetzung: bei Twitch angemeldet, Kanal = eigener Kanal. Nach diesem Update einmal ab- und neu anmelden (neue Berechtigungen).
-- Kanalpunkte, Bits und Abos gibt es nur ab Affiliate. Bei Kanalpunkten kann man auf eine Belohnung per Namen filtern.
+- Kanalpunkte, Bits und Abos gibt es nur ab Affiliate. Eigene Belohnungen legst du unter "Kanalpunkte-Belohnungen" an (Name, Kosten); die App erstellt sie in deinem Twitch-Kanal und spielt je Belohnung einen eigenen Ton. Dafür neu anmelden.
 - Technik: Twitch EventSub über WebSocket, ohne Abfrage im Minutentakt. Nur aktiv, wenn mindestens ein Ton gewählt ist.

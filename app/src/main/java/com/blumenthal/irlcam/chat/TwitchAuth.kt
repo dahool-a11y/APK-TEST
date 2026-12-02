@@ -8,7 +8,7 @@ import java.net.URLEncoder
 
 /** Twitch "Device Code Flow": Anmeldung ohne Passwort in der App. Nur im Hintergrund aufrufen. */
 class TwitchAuth(private val prefs: SharedPreferences) {
-    private val scopes = "chat:read chat:edit channel:read:subscriptions moderator:read:followers channel:read:redemptions bits:read"
+    private val scopes = "chat:read chat:edit channel:read:subscriptions moderator:read:followers channel:read:redemptions channel:manage:redemptions bits:read"
 
     data class DeviceCode(val deviceCode: String, val userCode: String, val url: String, val interval: Int, val expiresIn: Int)
 

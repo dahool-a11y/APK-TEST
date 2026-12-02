@@ -16,7 +16,7 @@ class TwitchEvents(
     private val listener: Listener
 ) {
     interface Listener {
-        fun onEvent(kind: String, who: String, detail: String)
+        fun onEvent(kind: String, who: String, detail: String, id: String = "")
         fun onStatus(text: String)
         fun onLog(text: String)
     }
@@ -194,7 +194,10 @@ class TwitchEvents(
             "channel.raid" ->
                 listener.onEvent("raid", e.optString("from_broadcaster_user_name"), "${e.optInt("viewers")} Zuschauer")
             "channel.channel_points_custom_reward_redemption.add" ->
-                listener.onEvent("redeem", name, e.optJSONObject("reward")?.optString("title").orEmpty())
+                listener.onEvent(
+                    "redeem", name, e.optJSONObject("reward")?.optString("title").orEmpty(),
+                    e.optJSONObject("reward")?.optString("id").orEmpty()
+                )
         }
     }
 

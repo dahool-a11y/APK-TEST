@@ -37,6 +37,7 @@ import android.widget.Switch
 import android.widget.Toast
 import com.blumenthal.irlcam.media.EventLog
 import com.blumenthal.irlcam.overlay.OverlayRenderer
+import com.blumenthal.irlcam.chat.TwitchRewards
 import com.blumenthal.irlcam.update.UpdateDialog
 import com.blumenthal.irlcam.overlay.Variables
 import kotlin.concurrent.thread
@@ -133,7 +134,25 @@ class SettingsActivity : Activity() {
         ))
         for ((index, kind) in EventSounds.KINDS.withIndex()) soundRow(index, kind.first, kind.second)
         field("soundVolume", "Lautstärke der Töne in % (0–100)", "80", numeric = true)
-        field("redeemFilter", "Kanalpunkte: nur Belohnung mit diesem Namen (leer = alle)")
+
+        section("Kanalpunkte-Belohnungen")
+        add(label(
+            "Legt Belohnungen direkt in deinem Twitch-Kanal an. Jede bekommt einen eigenen Ton. " +
+                "Nach diesem Update einmal ab- und neu anmelden. Nur ab Affiliate. " +
+                "Belohnungen, die die App anlegt, kann nur die App ändern oder löschen.",
+            12f, MUTED
+        ))
+        for (reward in settings.rewards) rewardRow(reward)
+        rewardTitle = EditText(this).apply { hint = "Name der Belohnung"; styleInput(this) }
+        rewardCost = EditText(this).apply {
+            hint = "Kosten in Kanalpunkten"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            styleInput(this)
+        }
+        add(label("Neue Belohnung", 12f, MUTED), 18)
+        add(rewardTitle!!, 4)
+        add(rewardCost!!, 8)
+        add(button("Bei Twitch anlegen") { createReward() }, 10)
 
         section("Overlays (werden mitgesendet)")
         check("logoEnabled", "Bild/Logo")
@@ -246,6 +265,75 @@ class SettingsActivity : Activity() {
                 }
             })
         }, 4)
+    }
+
+    @Volatile private var pickingReward: String? = null
+    private var rewardTitle: EditText? = null
+    private var rewardCost: EditText? = null
+
+    private fun styleInput(view: EditText) = view.apply {
+        setSingleLine()
+        textSize = 15f
+        setTextColor(Color.WHITE)
+        setHintTextColor(MUTED)
+        background = rounded(SURFACE2, 10)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+    }
+
+    private fun createReward() {
+        val title = rewardTitle?.text?.toString()?.trim().orEmpty()
+        val cost = rewardCost?.text?.toString()?.toIntOrNull() ?: 0
+        if (title.isEmpty() || cost < 1) return toast("Name und Kosten (mindestens 1) eintragen")
+        if (settings.channel.isEmpty()) return toast("Zuerst den Kanal eintragen und anmelden")
+        toast("Wird bei Twitch angelegt …")
+        thread {
+            val result = TwitchRewards.create(Engine.auth, settings.clientId, settings.channel, title, cost)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (result.id == null) return@runOnUiThread toast(result.error)
+                val local = System.currentTimeMillis().toString(36)
+                settings.rewards = settings.rewards + Settings.Reward(local, result.id, title, cost)
+                Engine.applySettings()
+                toast("Belohnung angelegt. Jetzt einen Ton wählen.")
+                build()
+            }
+        }
+    }
+
+    private fun rewardRow(reward: Settings.Reward) {
+        val file = EventSounds.rewardFile(this, reward.local)
+        add(label("${reward.title}  ·  ${reward.cost} Punkte" + if (file.exists()) "  ✓" else "  (noch ohne Ton)", 14f, Color.WHITE), 14)
+        add(LinearLayout(this).apply {
+            addView(button(if (file.exists()) "Ton ändern" else "Ton wählen") {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                pickingReward = reward.local
+                startActivityForResult(intent, PICK_REWARD)
+            }, LinearLayout.LayoutParams(0, -2, 2f))
+            if (file.exists()) addView(button("Test") { Engine.playRewardSound(reward.local) },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+            addView(button("Löschen") { deleteReward(reward) }, LinearLayout.LayoutParams(0, -2, 1.2f).apply { marginStart = dp(8) })
+        }, 6)
+    }
+
+    private fun deleteReward(reward: Settings.Reward) {
+        AlertDialog.Builder(this)
+            .setTitle("Belohnung löschen?")
+            .setMessage("\"${reward.title}\" wird auch bei Twitch gelöscht.")
+            .setPositiveButton("Löschen") { _, _ ->
+                thread {
+                    val problem = TwitchRewards.delete(Engine.auth, settings.clientId, settings.channel, reward.id)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        if (problem.isNotEmpty()) return@runOnUiThread toast(problem)
+                        EventSounds.rewardFile(this, reward.local).delete()
+                        settings.rewards = settings.rewards.filter { it.local != reward.local }
+                        Engine.applySettings()
+                        build()
+                    }
+                }
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
     }
 
     private fun soundRow(index: Int, kind: String, title: String) {
@@ -397,6 +485,25 @@ class SettingsActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
+        if (requestCode == PICK_REWARD) {
+            val local = pickingReward ?: return
+            try {
+                val target = EventSounds.rewardFile(this, local)
+                target.parentFile?.mkdirs()
+                contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+                if (target.length() > 5_000_000) {
+                    target.delete()
+                    toast("Datei zu groß (höchstens 5 MB)")
+                } else {
+                    Engine.applySettings()
+                    Engine.playRewardSound(local)
+                }
+                build()
+            } catch (e: Exception) {
+                toast("Datei nicht lesbar: ${e.message}")
+            }
+            return
+        }
         val soundIndex = requestCode - PICK_SOUND
         if (soundIndex in EventSounds.KINDS.indices) {
             try {
@@ -440,5 +547,6 @@ class SettingsActivity : Activity() {
     private companion object {
         const val PICK_IMAGE = 2
         const val PICK_SOUND = 10
+        const val PICK_REWARD = 20
     }
 }
