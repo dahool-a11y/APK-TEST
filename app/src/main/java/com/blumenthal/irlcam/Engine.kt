@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
+import android.graphics.PixelFormat
+import android.media.ImageReader
 import android.os.BatteryManager
 import android.os.Handler
 import java.util.Locale
@@ -322,9 +324,40 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     // ---------- Vorschau ----------
 
+    /**
+     * Während des Streams bleibt auch ohne Bildschirm eine (unsichtbare, winzige) Vorschau am Laufen.
+     * So arbeitet die Grafikverarbeitung im Hintergrund genau wie im Vordergrund und der Ton bleibt zum Bild synchron.
+     */
+    private var dummyReader: ImageReader? = null
+    private var dummyActive = false
+
+    private fun startDummyPreview() {
+        if (dummyActive) return
+        try {
+            val reader = ImageReader.newInstance(64, 36, PixelFormat.RGBA_8888, 2)
+            reader.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, main)
+            dummyReader = reader
+            stream.startPreview(reader.surface, 64, 36)
+            dummyActive = true
+            EventLog.add("Unsichtbare Vorschau läuft weiter (Stream im Hintergrund)")
+        } catch (e: Exception) {
+            EventLog.add("Unsichtbare Vorschau fehlgeschlagen: ${e.message}")
+            dummyReader?.close()
+            dummyReader = null
+        }
+    }
+
+    private fun stopDummyPreview() {
+        if (dummyActive) runCatching { stream.stopPreview() }
+        dummyActive = false
+        dummyReader?.close()
+        dummyReader = null
+    }
+
     fun attachPreview(view: SurfaceView) {
         if (preview == null) EventLog.add("Vorschau wieder da: Bild-Dekoder ${video.decodeDelayMs} ms")
         preview = view
+        if (dummyActive) stopDummyPreview()
         if (stream.isOnPreview) {
             // Größe geändert (z. B. Chat ein-/ausgeblendet)
             stream.getGlInterface().setPreviewResolution(view.width, view.height)
@@ -343,6 +376,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         if (preview != null) EventLog.add("Vorschau getrennt (Bildschirm aus oder App im Hintergrund): Bild-Dekoder ${video.decodeDelayMs} ms")
         preview = null
         if (stream.isOnPreview) stream.stopPreview()
+        if (stream.isStreaming && !quitting) startDummyPreview()
     }
 
     // ---------- Kamera ----------
@@ -520,6 +554,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     fun stopLive(status: String = "offline") {
         if (stream.isStreaming) stream.stopStream()
+        if (preview == null) stopDummyPreview()
         live = false
         liveStatus = status
         uploadKbps = 0
