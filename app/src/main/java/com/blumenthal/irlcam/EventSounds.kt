@@ -55,6 +55,53 @@ class EventSounds(private val context: Context, private val settings: Settings) 
         }
     }
 
+    /** Warnton aus drei steigenden Pieptönen. Zuschauer können ihn nicht tippen, daher erkennt man echte Warnungen daran. */
+    fun alarm(onDone: () -> Unit) {
+        val rate = 22050
+        val notes = intArrayOf(880, 1175, 1568)
+        val noteSamples = rate * 140 / 1000
+        val gapSamples = rate * 50 / 1000
+        val pcm = ShortArray(notes.size * (noteSamples + gapSamples))
+        var index = 0
+        for (frequency in notes) {
+            for (i in 0 until noteSamples) {
+                // Weich ein- und ausblenden, sonst knackt es
+                val envelope = minOf(1f, i / 400f, (noteSamples - i) / 400f)
+                pcm[index++] = (Math.sin(2 * Math.PI * frequency * i / rate) * 12000 * envelope).toInt().toShort()
+            }
+            index += gapSamples
+        }
+        try {
+            val track = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder()
+                        .setSampleRate(rate)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            val volume = maxOf(settings.soundVolume, 50) / 100f
+            track.setVolume(volume)
+            track.play()
+            main.postDelayed({
+                runCatching { track.release() }
+                onDone()
+            }, pcm.size * 1000L / rate + 250)
+        } catch (e: Exception) {
+            onDone()
+        }
+    }
+
     fun stop() {
         queue.clear()
         player?.let { runCatching { it.release() } }

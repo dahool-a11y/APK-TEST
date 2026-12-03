@@ -48,6 +48,17 @@ class ChatSpeaker(context: Context) {
         }
     }
 
+    /** Eigene Durchsage der App (kein Chat). false, wenn die Stimme noch nicht bereit ist. */
+    fun announce(text: String): Boolean {
+        if (!ready) return false
+        pending.incrementAndGet()
+        if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, "app${counter++}") != TextToSpeech.SUCCESS) {
+            pending.decrementAndGet()
+            return false
+        }
+        return true
+    }
+
     fun stop() {
         tts.stop()
         pending.set(0)

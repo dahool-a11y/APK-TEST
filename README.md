@@ -91,3 +91,11 @@ basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
 - Voraussetzung: bei Twitch angemeldet, Kanal = eigener Kanal. Nach diesem Update einmal ab- und neu anmelden (neue Berechtigungen).
 - Kanalpunkte, Bits und Abos gibt es nur ab Affiliate. Eigene Belohnungen legst du unter "Kanalpunkte-Belohnungen" an (Name, Kosten); die App erstellt sie in deinem Twitch-Kanal und spielt je Belohnung einen eigenen Ton. Dafür neu anmelden.
 - Technik: Twitch EventSub über WebSocket, ohne Abfrage im Minutentakt. Nur aktiv, wenn mindestens ein Ton gewählt ist.
+
+## Akku-Warnung
+- Warnt ab 20 % (einstellbar) für Handy und Kamera: Warnton, Durchsage mit der Handy-Stimme, Zeile im Chat. Wiederholt bei jedem weiteren Abfall um 5 Punkte und alle 5 Minuten.
+- Die Durchsage kommt von der App, nicht aus dem Chat. Zuschauer können sie nicht fälschen, der Warnton fehlt dort.
+- Stumme Alerts (Glocke) unterdrücken Ton und Durchsage, die Chat-Zeile bleibt.
+
+## Ton bei ausgeschaltetem Bildschirm
+- Das Protokoll (Fehlersuche) notiert "Vorschau getrennt/wieder da" mit der Dekoder-Verzögerung. Gibt es einen festen Ton-Versatz im Hintergrund, lässt er sich im Setup getrennt einstellen.

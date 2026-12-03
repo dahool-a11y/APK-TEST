@@ -44,6 +44,10 @@ class Settings(context: Context) {
     val testMode get() = prefs.getBoolean("testMode", true)
     val bitrateKbps get() = (string("bitrate", "3500").toIntOrNull() ?: 3500).coerceIn(800, 6000)
     /** Feinabgleich: positiv = Ton später, negativ = Ton früher. */
+    /** Zusätzlicher Ton-Versatz, solange keine Vorschau läuft (Bildschirm aus). */
+    val screenOffOffsetMs get() = (prefs.getString("screenOffOffset", "")?.trim()?.toIntOrNull() ?: 0).coerceIn(-500, 1000)
+    val batteryWarning get() = prefs.getBoolean("batteryWarning", true)
+    val batteryLimit get() = (string("batteryLimit", "20").trim().toIntOrNull() ?: 20).coerceIn(5, 50)
     val audioOffsetMs get() = (prefs.getString("audioOffset", "")?.trim()?.toIntOrNull() ?: 0).coerceIn(-500, 1000)
     val showDiagnostics get() = prefs.getBoolean("diagnostics", false)
     val bufferMs get() = (string("bufferMs", "500").toIntOrNull() ?: 500).coerceIn(0, 2000)

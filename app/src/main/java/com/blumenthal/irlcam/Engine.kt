@@ -233,13 +233,16 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         stream = GenericStream(app, this, video, audio)
         // Bleibt die Kamera kurz weg, wird das letzte Bild weiter gesendet
         stream.getGlInterface().setForceRender(true, 15)
-        audio.shiftMs = { video.decodeDelayMs + settings.audioOffsetMs }
+        audio.shiftMs = {
+            video.decodeDelayMs + settings.audioOffsetMs + if (preview == null) settings.screenOffOffsetMs else 0
+        }
         initialized = true
         applySettings()
         updateSpeaker()
         main.postDelayed(clockTick, 15_000)
         main.postDelayed(variableTick, 2_000)
         main.postDelayed(diagnosticsTick, 5_000)
+        main.postDelayed(batteryTick, 10_000)
         watchNetwork()
     }
 
@@ -257,7 +260,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 Log.i("IRLCam", text)
                 // Alle 30 s eine Übersicht ins Protokoll
                 if (++reportCount % 6 == 0) {
-                    EventLog.add("Puffer ${settings.bufferMs} ms · Bild-Dekoder ${video.decodeDelayMs} ms · Ton-Versatz ${settings.audioOffsetMs} ms · $text")
+                    EventLog.add("Puffer ${settings.bufferMs} ms · Bild-Dekoder ${video.decodeDelayMs} ms · Ton-Versatz ${settings.audioOffsetMs} ms · Vorschau ${if (preview == null) "aus (+${settings.screenOffOffsetMs} ms)" else "an"} · $text")
                 }
             }
             changed()
@@ -320,6 +323,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     // ---------- Vorschau ----------
 
     fun attachPreview(view: SurfaceView) {
+        if (preview == null) EventLog.add("Vorschau wieder da: Bild-Dekoder ${video.decodeDelayMs} ms")
         preview = view
         if (stream.isOnPreview) {
             // Größe geändert (z. B. Chat ein-/ausgeblendet)
@@ -336,6 +340,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     fun detachPreview() {
+        if (preview != null) EventLog.add("Vorschau getrennt (Bildschirm aus oder App im Hintergrund): Bild-Dekoder ${video.decodeDelayMs} ms")
         preview = null
         if (stream.isOnPreview) stream.stopPreview()
     }
@@ -742,6 +747,79 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         } catch (e: Exception) {
             report("Overlay-Fehler: ${e.message}")
         }
+    }
+
+    // ---------- Akku-Warnung ----------
+
+    private class WarnState {
+        var last = 101
+        var time = 0L
+    }
+
+    private val phoneWarn = WarnState()
+    private val cameraWarn = WarnState()
+
+    private val batteryTick = object : Runnable {
+        override fun run() {
+            if (!quitting) {
+                runCatching { checkBattery() }
+                main.postDelayed(this, 30_000)
+            }
+        }
+    }
+
+    private fun checkBattery() {
+        if (!settings.batteryWarning) return
+        val limit = settings.batteryLimit
+        val intent = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (intent != null) {
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            if (level >= 0 && scale > 0) {
+                val percent = level * 100 / scale
+                // Am Ladegerät keine Warnung; nach dem Laden darf wieder gewarnt werden
+                if (charging) phoneWarn.last = 101 else warnIfLow(phoneWarn, "Handy", percent, limit)
+            }
+        }
+        val camera = camera?.getBatteryPercentage()?.takeIf { it in 1..100 }
+        if (camera != null) warnIfLow(cameraWarn, "Kamera", camera, limit)
+    }
+
+    /** Erst ab der Grenze, dann bei jedem weiteren Abfall um 5 Punkte und alle 5 Minuten als Erinnerung. */
+    private fun warnIfLow(state: WarnState, name: String, percent: Int, limit: Int) {
+        if (percent > limit) {
+            if (percent > limit + 5) state.last = 101
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (state.last > 100 || percent <= state.last - 5 || now - state.time >= 5 * 60_000L) {
+            state.last = percent
+            state.time = now
+            announceBattery(name, percent)
+        }
+    }
+
+    fun testBatteryWarning() = announceBattery("Handy", 18)
+
+    private fun announceBattery(name: String, percent: Int) {
+        val line = "⚠ $name-Akku $percent %"
+        report(line)
+        chatMessages.add(
+            ChatMessage("battery-${SystemClock.elapsedRealtime()}", "", "", line + if (alertsMuted) " (Ton aus)" else "", "#FF6B6B", true)
+        )
+        while (chatMessages.size > 100) chatMessages.removeAt(0)
+        chatChanged()
+        if (alertsMuted) return
+        val text = if (percent <= 10) "Achtung, $name-Akku nur noch $percent Prozent!" else "Achtung, $name-Akku bei $percent Prozent"
+        // Erst der Warnton, dann die Durchsage. Sie kommt von der App selbst, nie aus dem Chat.
+        sounds.alarm { speakAnnouncement(text, 4) }
+    }
+
+    private fun speakAnnouncement(text: String, tries: Int) {
+        val voice = speaker ?: ChatSpeaker(app).also { speaker = it }
+        if (!voice.announce(text) && tries > 0) main.postDelayed({ speakAnnouncement(text, tries - 1) }, 1_000)
     }
 
     // ---------- Sonstiges ----------

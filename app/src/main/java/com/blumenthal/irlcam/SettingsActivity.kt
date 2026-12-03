@@ -97,6 +97,7 @@ class SettingsActivity : Activity() {
         field("bufferMs", "Puffer gegen Ruckeln in ms (0–2000, mehr = ruhiger, aber verzögert)", "500", numeric = true)
         field("cameraBitrate", "Kamera-Bitrate in kbps (leer = 4000 bei 720p; weniger entlastet das WLAN)", numeric = true)
         field("audioOffset", "Ton-Versatz in ms (Ton kommt zu früh: z. B. 150; zu spät: -150)", signed = true)
+        field("screenOffOffset", "Zusätzlicher Ton-Versatz bei ausgeschaltetem Bildschirm in ms (wie oben, nur dann)", signed = true)
         check("diagnostics", "Messwerte zum Kamerabild anzeigen (Fehlersuche)")
         section("Twitch")
         check("useSrt", "Über SRT-Relay senden statt direkt zu Twitch")
@@ -123,6 +124,17 @@ class SettingsActivity : Activity() {
 
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
         add(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
+
+        section("Akku-Warnung")
+        check("batteryWarning", "Warnen, wenn Handy oder Kamera fast leer sind", true)
+        field("batteryLimit", "Warnen ab Prozent (5–50)", "20", numeric = true)
+        add(label(
+            "Die Warnung kommt von der App selbst: erst ein Warnton, dann eine Durchsage mit der Handy-Stimme, " +
+                "und eine Zeile im Chat. Zuschauer können sie nicht auslösen. Am Ladegerät warnt das Handy nicht. " +
+                "Mit stummen Alerts (Glocke) bleibt nur die Zeile im Chat.",
+            12f, MUTED
+        ))
+        add(button("Warnung testen") { Engine.testBatteryWarning() }, 10)
 
         section("Töne bei Ereignissen")
         add(label(

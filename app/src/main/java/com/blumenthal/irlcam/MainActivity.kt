@@ -304,7 +304,7 @@ class MainActivity : Activity() {
             text.append("\n")
             val start = text.length
             if (message.system) {
-                text.append("🔔 ").append(message.text)
+                text.append(if (message.text.startsWith("⚠")) "" else "🔔 ").append(message.text)
                 text.setSpan(ForegroundColorSpan(ACCENT_LIGHT), start, text.length, 0)
                 text.setSpan(StyleSpan(Typeface.ITALIC), start, text.length, 0)
                 continue
