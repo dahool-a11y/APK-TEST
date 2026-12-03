@@ -46,6 +46,8 @@ class Settings(context: Context) {
     /** Feinabgleich: positiv = Ton später, negativ = Ton früher. */
     /** Zusätzlicher Ton-Versatz, solange keine Vorschau läuft (Bildschirm aus). */
     val screenOffOffsetMs get() = (prefs.getString("screenOffOffset", "")?.trim()?.toIntOrNull() ?: 0).coerceIn(-500, 1000)
+    val brbEnabled get() = prefs.getBoolean("brbEnabled", true)
+    val brbText get() = string("brbText", "Bin gleich zurück").trim().ifEmpty { "Bin gleich zurück" }
     val batteryWarning get() = prefs.getBoolean("batteryWarning", true)
     val batteryLimit get() = (string("batteryLimit", "20").trim().toIntOrNull() ?: 20).coerceIn(5, 50)
     val audioOffsetMs get() = (prefs.getString("audioOffset", "")?.trim()?.toIntOrNull() ?: 0).coerceIn(-500, 1000)

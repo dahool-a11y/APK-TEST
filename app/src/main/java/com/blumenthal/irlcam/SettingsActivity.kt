@@ -125,6 +125,19 @@ class SettingsActivity : Activity() {
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
         add(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
 
+        section("Verbindungswächter")
+        check("brbEnabled", "Bei sehr schwachem Netz ein Pausenbild senden (1 Bild pro Sekunde)", true)
+        field("brbText", "Text auf dem Pausenbild", "Bin gleich zurück")
+        add(label(
+            "Hängt die Verbindung zu Twitch, meldet die App das mit Warnton, Durchsage und Chat-Zeile und baut sie nach 20 s neu auf. " +
+                "Reicht das Netz nicht mehr, sendet sie ein Pausenbild mit Ton und prüft alle 20 bis 120 s, ob das Kamerabild wieder passt. " +
+                "Das Logo aus den Overlays erscheint auf dem Pausenbild.",
+            12f, MUTED
+        ))
+        add(button(if (Engine.brbManualActive) "Pausenbild beenden" else "Pausenbild jetzt senden (nur live)") {
+            if (!Engine.toggleManualBrb()) toast("Nur während des Streams") else build()
+        }, 10)
+
         section("Akku-Warnung")
         check("batteryWarning", "Warnen, wenn Handy oder Kamera fast leer sind", true)
         field("batteryLimit", "Warnen ab Prozent (5–50)", "20", numeric = true)

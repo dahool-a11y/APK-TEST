@@ -99,3 +99,8 @@ basierend auf Moblin. Streaming: RootEncoder (Apache 2.0).
 
 ## Ton bei ausgeschaltetem Bildschirm
 - Das Protokoll (Fehlersuche) notiert "Vorschau getrennt/wieder da" mit der Dekoder-Verzögerung. Gibt es einen festen Ton-Versatz im Hintergrund, lässt er sich im Setup getrennt einstellen.
+
+## Verbindungswächter und Pausenbild
+- Hängt der Upload (länger als 10 s keine Daten): Warnton, Durchsage und Chat-Zeile; nach 20 s baut die App die Verbindung zu Twitch neu auf. Beim Wiederkommen gibt es eine kurze Meldung.
+- Ist die Sendeleistung dauerhaft zu schwach (ca. 12 s Stau trotz niedrigster Bitrate), sendet die App ein Pausenbild mit 1 Bild/s und wenig Bitrate, der Kameraton läuft weiter. Alle 20 s (bei Misserfolg bis 120 s) wird geprüft, ob das Kamerabild wieder passt.
+- Setup → Verbindungswächter: ein-/ausschalten, Text, Pausenbild von Hand senden (zum Testen).

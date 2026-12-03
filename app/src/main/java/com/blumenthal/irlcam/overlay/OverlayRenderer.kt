@@ -41,6 +41,36 @@ class OverlayRenderer(private val settings: Settings) {
             (settings.textEnabled && settings.text.isNotBlank()) ||
             settings.clockEnabled || settings.chatOverlay
 
+    /** Pausenbild: dunkel, Logo (falls vorhanden) und Text in der Mitte. Wird nur einmal pro Änderung gezeichnet. */
+    fun renderBrb(text: String): Bitmap {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(14, 14, 16))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 72f
+        }
+        val room = WIDTH - 160f
+        val measured = paint.measureText(text)
+        if (measured > room) paint.textSize = 72f * room / measured
+        var baseline = HEIGHT / 2f + paint.textSize / 3f
+        loadLogo()?.let { image ->
+            val height = minOf(240f, HEIGHT * 0.38f)
+            val width = height * image.width / image.height
+            val maxWidth = WIDTH * 0.5f
+            val scale = if (width > maxWidth) maxWidth / width else 1f
+            val w = width * scale
+            val h = height * scale
+            val top = HEIGHT / 2f - h - 24f
+            canvas.drawBitmap(image, null, RectF((WIDTH - w) / 2, top, (WIDTH + w) / 2, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
+            baseline = HEIGHT / 2f + paint.textSize
+        }
+        canvas.drawText(text, WIDTH / 2f, baseline, paint)
+        return bitmap
+    }
+
     fun render(chat: List<ChatMessage>, text: String): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

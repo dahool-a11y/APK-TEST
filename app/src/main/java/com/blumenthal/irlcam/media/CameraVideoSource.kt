@@ -27,6 +27,22 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     @Volatile var decodeDelayMs = 0
         private set
     @Volatile private var running = false
+    @Volatile private var paused = false
+    @Volatile private var resync = false
+    @Volatile private var awaitFirst = false
+
+    /** Wird einmal aufgerufen, sobald nach dem Fortsetzen das erste neue Kamerabild ausgegeben wurde. */
+    @Volatile var onResumed: (() -> Unit)? = null
+
+    /** Pausenbild: Kamerabilder werden nicht mehr dekodiert. Beim Fortsetzen wird auf das nächste Keyframe gewartet. */
+    fun pause(on: Boolean) {
+        paused = on
+        queue.clear()
+        if (!on) {
+            resync = true
+            awaitFirst = true
+        }
+    }
     private var worker: Thread? = null
 
     /**
@@ -49,7 +65,7 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     }
 
     fun onFrame(frame: Flv.Video.Frame, due: Long) {
-        if (!running) return
+        if (!running || paused) return
         // Hinkt der Dekoder stark hinterher: verwerfen statt Verzögerung aufbauen
         if (queue.size > 150) {
             EventLog.add("Bild-Warteschlange voll, verworfen")
@@ -98,6 +114,11 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         var smoothed = -1f
         while (running) {
             try {
+                if (resync) {
+                    resync = false
+                    needKeyFrame = true
+                    pending = null
+                }
                 if (configChanged) {
                     configChanged = false
                     codec?.release()
@@ -139,6 +160,10 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                     if (out >= 0) {
                         codec.releaseOutputBuffer(out, true)
                         diagnostics.onRender()
+                        if (awaitFirst && !paused) {
+                            awaitFirst = false
+                            onResumed?.invoke()
+                        }
                         val now = System.nanoTime()
                         // Die Eingabezeit steckt im Zeitstempel (siehe queueInputBuffer)
                         val delay = ((now / 1000 - info.presentationTimeUs) / 1000).toInt()

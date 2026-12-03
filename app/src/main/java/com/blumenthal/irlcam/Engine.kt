@@ -245,6 +245,8 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.postDelayed(variableTick, 2_000)
         main.postDelayed(diagnosticsTick, 5_000)
         main.postDelayed(batteryTick, 10_000)
+        main.postDelayed(linkTick, 1_000)
+        video.onResumed = { main.post { finishResume() } }
         watchNetwork()
     }
 
@@ -508,6 +510,13 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         }
     }
 
+    private const val BRB_BITRATE = 150_000
+    private const val BRB_PROBE_BITRATE = 700_000
+    private const val BRB_FIRST_WAIT = 20_000L
+    private const val BRB_MAX_WAIT = 120_000L
+    private const val STALL_WARN_MS = 10_000L
+    private const val STALL_RETRY_MS = 20_000L
+
     private const val UNSUPPORTED = "Kamera sendet kein H.264 – bitte in der Kamera H.264 einstellen"
 
     override fun onAudio(data: ByteArray, timestampMs: Long) {
@@ -541,6 +550,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         try {
             adapter.setMaxBitrate(settings.bitrateKbps * 1000 + AUDIO_BITRATE)
             stream.getStreamClient().setReTries(1000)
+            resetLink()
             stream.startStream(if (srt) settings.srtUrl else "rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
             live = true
             liveStatus = "verbinde …"
@@ -555,6 +565,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     fun stopLive(status: String = "offline") {
         if (stream.isStreaming) stream.stopStream()
         if (preview == null) stopDummyPreview()
+        resetLink()
         live = false
         liveStatus = status
         uploadKbps = 0
@@ -572,6 +583,13 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             if (!live) return@post
             stream.getStreamClient().setReTries(1000)
             if (liveSince == 0L) liveSince = SystemClock.elapsedRealtime()
+            connected = true
+            lastBitrateAt = SystemClock.elapsedRealtime()
+            if (stallWarned) {
+                stallWarned = false
+                stallRetried = false
+                announceSystem("Twitch: Verbindung wieder da", "Verbindung zu Twitch wieder da", tone = false)
+            }
             liveStatus = when {
                 settings.useSrt -> "LIVE (SRT)"
                 settings.testMode -> "TEST (nicht öffentlich)"
@@ -584,6 +602,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     override fun onConnectionFailed(reason: String) {
         main.post {
             if (!live) return@post
+            connected = false
             if (stream.getStreamClient().reTry(5_000, reason, null)) {
                 liveStatus = "verbinde neu …"
                 changed()
@@ -597,7 +616,14 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.post {
             if (!live) return@post
             uploadKbps = bitrate / 1000
-            adapter.adaptBitrate(bitrate, stream.getStreamClient().hasCongestion())
+            lastBitrateAt = SystemClock.elapsedRealtime()
+            if (stallWarned && connected) {
+                stallWarned = false
+                stallRetried = false
+                announceSystem("Twitch: Upload läuft wieder", "Verbindung zu Twitch wieder da", tone = false)
+            }
+            // Im Pausenbild und beim Zurückschalten regelt die Pausenbild-Logik die Bitrate selbst
+            if (brb == Brb.NONE) adapter.adaptBitrate(bitrate, stream.getStreamClient().hasCongestion())
             changed()
         }
     }
@@ -758,16 +784,18 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private fun updateOverlay(recreate: Boolean = false) {
         val gl = stream.getGlInterface()
         try {
-            if (recreate || !overlay.hasContent()) {
+            val showBrb = brb != Brb.NONE
+            if (recreate || (!overlay.hasContent() && !showBrb)) {
                 if (filter != null) gl.clearFilters()
                 filter = null
             }
-            if (!overlay.hasContent()) return
+            if (!overlay.hasContent() && !showBrb) return
             shownText = overlayText()
-            val key = overlayKey()
+            val key = if (showBrb) "brb|${settings.brbText}" else overlayKey()
             if (!recreate && filter != null && key == shownKey) return
             shownKey = key
-            val image = overlay.render(chatMessages.filter { !it.system }, shownText)
+            val image = if (showBrb) overlay.renderBrb(settings.brbText)
+            else overlay.render(chatMessages.filter { !it.system }, shownText)
             val current = filter
             if (current == null) {
                 val created = ImageFilterRender()
@@ -839,17 +867,163 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     fun testBatteryWarning() = announceBattery("Handy", 18)
 
     private fun announceBattery(name: String, percent: Int) {
-        val line = "⚠ $name-Akku $percent %"
+        val speech = if (percent <= 10) "Achtung, $name-Akku nur noch $percent Prozent!" else "Achtung, $name-Akku bei $percent Prozent"
+        announceSystem("⚠ $name-Akku $percent %", speech)
+    }
+
+    /**
+     * Hinweis der App: Zeile im Chat (nie vorgelesen), danach Warnton und Durchsage mit der Handy-Stimme.
+     * Kommt immer von der App selbst, nie aus dem Chat, und Zuschauer können den Warnton nicht tippen.
+     */
+    private fun announceSystem(line: String, speech: String, tone: Boolean = true) {
         report(line)
         chatMessages.add(
-            ChatMessage("battery-${SystemClock.elapsedRealtime()}", "", "", line + if (alertsMuted) " (Ton aus)" else "", "#FF6B6B", true)
+            ChatMessage("system-${SystemClock.elapsedRealtime()}", "", "", line + if (alertsMuted) " (Ton aus)" else "", "#FF6B6B", true)
         )
         while (chatMessages.size > 100) chatMessages.removeAt(0)
         chatChanged()
-        if (alertsMuted) return
-        val text = if (percent <= 10) "Achtung, $name-Akku nur noch $percent Prozent!" else "Achtung, $name-Akku bei $percent Prozent"
-        // Erst der Warnton, dann die Durchsage. Sie kommt von der App selbst, nie aus dem Chat.
-        sounds.alarm { speakAnnouncement(text, 4) }
+        if (alertsMuted || speech.isEmpty()) return
+        if (tone) sounds.alarm { speakAnnouncement(speech, 4) } else speakAnnouncement(speech, 4)
+    }
+
+    // ---------- Verbindungswächter und Pausenbild ----------
+
+    private enum class Brb { NONE, ACTIVE, RESUMING }
+
+    private var brb = Brb.NONE
+    private var brbManual = false
+    private var brbSince = 0L
+    private var brbWaitMs = BRB_FIRST_WAIT
+    private var probeUntil = 0L
+    private var congestionSecs = 0
+    private var connected = false
+    private var lastBitrateAt = 0L
+    private var stallWarned = false
+    private var stallRetried = false
+
+    val liveLabel: String
+        get() = liveStatus + if (brb != Brb.NONE) " · PAUSENBILD" else ""
+
+    val brbManualActive: Boolean
+        get() = brb != Brb.NONE && brbManual
+
+    private val linkTick = object : Runnable {
+        override fun run() {
+            if (!quitting) {
+                runCatching { checkLink() }
+                main.postDelayed(this, 1_000)
+            }
+        }
+    }
+
+    private fun resetLink() {
+        connected = false
+        lastBitrateAt = 0
+        stallWarned = false
+        stallRetried = false
+        congestionSecs = 0
+        probeUntil = 0
+        brbWaitMs = BRB_FIRST_WAIT
+        if (brb != Brb.NONE) leaveBrbSilently()
+    }
+
+    private fun leaveBrbSilently() {
+        brb = Brb.NONE
+        brbManual = false
+        video.pause(false)
+        video.onResumed = null
+        video.onResumed = { main.post { finishResume() } }
+        runCatching { stream.getGlInterface().setForceRender(true, 15) }
+        updateOverlay(recreate = true)
+    }
+
+    private fun checkLink() {
+        if (!live || !connected) {
+            congestionSecs = 0
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        // 1. Hängt der Upload, obwohl Twitch verbunden scheint?
+        if (lastBitrateAt != 0L) {
+            val silent = now - lastBitrateAt
+            if (silent > STALL_WARN_MS && !stallWarned) {
+                stallWarned = true
+                announceSystem("⚠ Twitch: Upload hängt", "Achtung, die Verbindung zu Twitch hängt")
+            }
+            if (silent > STALL_RETRY_MS && !stallRetried) {
+                stallRetried = true
+                EventLog.add("Upload hängt seit ${silent / 1000} s: Verbindung wird neu aufgebaut")
+                if (stream.getStreamClient().reTry(1_000, "Upload hängt", null)) {
+                    connected = false
+                    liveStatus = "verbinde neu …"
+                    changed()
+                }
+                return
+            }
+        }
+        // 2. Zu wenig Sendeleistung: Pausenbild
+        val congested = runCatching { stream.getStreamClient().hasCongestion() }.getOrDefault(false)
+        when (brb) {
+            Brb.NONE -> {
+                congestionSecs = if (congested) congestionSecs + 1 else 0
+                val probing = now < probeUntil
+                if (settings.brbEnabled && congestionSecs >= if (probing) 5 else 12) {
+                    // Probe misslungen: beim nächsten Mal länger warten
+                    brbWaitMs = if (probing) minOf(brbWaitMs * 2, BRB_MAX_WAIT) else BRB_FIRST_WAIT
+                    enterBrb(manual = false)
+                } else if (!probing && probeUntil != 0L) {
+                    probeUntil = 0
+                    brbWaitMs = BRB_FIRST_WAIT // Probe bestanden
+                }
+            }
+            Brb.ACTIVE -> if (!brbManual && now - brbSince >= brbWaitMs) exitBrb()
+            Brb.RESUMING -> Unit
+        }
+    }
+
+    private fun enterBrb(manual: Boolean) {
+        if (brb == Brb.ACTIVE) return
+        brb = Brb.ACTIVE
+        brbManual = manual
+        brbSince = SystemClock.elapsedRealtime()
+        congestionSecs = 0
+        probeUntil = 0
+        video.onResumed = { main.post { finishResume() } }
+        video.pause(true)
+        // Nur noch 1 Bild pro Sekunde und wenig Bitrate: das schafft auch ein sehr schwaches Netz
+        runCatching { stream.getGlInterface().setForceRender(true, 1) }
+        runCatching { stream.setVideoBitrateOnFly(BRB_BITRATE) }
+        updateOverlay(recreate = true)
+        if (manual) announceSystem("Pausenbild wird gesendet", "", tone = false)
+        else announceSystem("⚠ Netz zu schwach: Pausenbild (1 Bild/s)", "Achtung, Netz zu schwach. Das Pausenbild läuft")
+        changed()
+    }
+
+    private fun exitBrb() {
+        if (brb != Brb.ACTIVE) return
+        brb = Brb.RESUMING
+        // Bis zum ersten neuen Kamerabild bleibt das Pausenbild stehen
+        probeUntil = if (brbManual) 0 else SystemClock.elapsedRealtime() + 20_000
+        runCatching { stream.getGlInterface().setForceRender(true, 15) }
+        runCatching { stream.setVideoBitrateOnFly(if (brbManual) settings.bitrateKbps * 1000 else BRB_PROBE_BITRATE) }
+        video.pause(false)
+        if (!brbManual) announceSystem("Netz wird geprüft: Kamerabild kommt zurück", "", tone = false)
+        brbManual = false
+        changed()
+    }
+
+    private fun finishResume() {
+        if (brb != Brb.RESUMING) return
+        brb = Brb.NONE
+        updateOverlay(recreate = true)
+        changed()
+    }
+
+    /** Pausenbild von Hand ein- oder ausschalten (nur während des Streams). */
+    fun toggleManualBrb(): Boolean {
+        if (!live) return false
+        if (brb == Brb.ACTIVE) { brbManual = true; exitBrb() } else if (brb == Brb.NONE) enterBrb(manual = true)
+        return true
     }
 
     private fun speakAnnouncement(text: String, tries: Int) {

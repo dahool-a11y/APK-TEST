@@ -271,14 +271,14 @@ class MainActivity : Activity() {
         val level = Engine.audioLevel()
         levelBar.level = level
         portraitLevel.level = level
-        val live = if (Engine.live) "● ${Engine.liveStatus}$upload" else "offline"
+        val live = if (Engine.live) "● ${Engine.liveLabel}$upload" else "offline"
         setIfChanged(portraitStatus, "$live\nKamera: $camera" + if (Engine.muted) "\nMikrofon AUS" else "")
         // Erst warnen, wenn länger kein Ton kommt; kurze Aussetzer nicht
         val now = SystemClock.elapsedRealtime()
         if (!Engine.receiving || level != null) silentSince = 0 else if (silentSince == 0L) silentSince = now
         val problem = if (silentSince != 0L && now - silentSince > 5_000) "${Engine.audioProblem()}  " else ""
         val measured = if (Engine.settings.showDiagnostics && Engine.diagnosticsText.isNotEmpty()) "\n${Engine.diagnosticsText}" else ""
-        setIfChanged(status, "Kamera: $camera  |  Twitch: ${Engine.liveStatus}$upload$temperature\n$problem${Engine.message}$measured")
+        setIfChanged(status, "Kamera: $camera  |  Twitch: ${Engine.liveLabel}$upload$temperature\n$problem${Engine.message}$measured")
         setIfChanged(liveButton, if (Engine.live) "Stop" else "LIVE gehen")
         liveButton.tint(if (Engine.live) RED else ACCENT)
         cameraTool.set(if (Engine.cameraActive) GREEN else GREY)
