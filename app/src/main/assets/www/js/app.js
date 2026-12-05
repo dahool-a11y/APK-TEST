@@ -8,8 +8,6 @@
   const GAME_KEY = "weihnachtsabend.game.v1";
   const DRAFT_KEY = "weihnachtsabend.draft.v1";
   const DRAFT_VERSION = 1;
-  const AUTO_WIN_MS = 2800;
-  const AUTO_LOSS_MS = 2300;
   const ACTION_LOCK_MS = 320;
   const NO_ANIM = new URLSearchParams(window.location.search).has("noanim");
   // ?tv=1: Anzeige-Modus für den Fernseher (spiegelt den Spielstand vom Handy).
@@ -85,7 +83,7 @@
     } catch (error) {
       if (!storageWarned) {
         storageWarned = true;
-        showToast("Der Spielstand kann auf diesem Gerät nicht gespeichert werden.");
+        showToast("Spēles gaitu šajā ierīcē nevar saglabāt.");
       }
       return false;
     }
@@ -183,7 +181,7 @@
     el.giftCount.textContent = String(draft.players.length);
     el.btnStart.disabled = draft.players.length === 0;
     el.emptyPlayers.hidden = draft.players.length > 0;
-    el.btnAdd.textContent = editingId ? "Übernehmen" : "Hinzufügen";
+    el.btnAdd.textContent = editingId ? "Saglabāt" : "Pievienot";
     el.btnCancelEdit.hidden = !editingId;
 
     el.playerList.replaceChildren();
@@ -204,14 +202,14 @@
       edit.type = "button";
       edit.className = "icon-action edit";
       edit.dataset.action = "edit";
-      edit.setAttribute("aria-label", "Name bearbeiten: " + player.name);
+      edit.setAttribute("aria-label", "Rediģēt vārdu: " + player.name);
       edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.4-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.4 16 4 20Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14.7 6.7 3 3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "icon-action delete";
       remove.dataset.action = "delete";
-      remove.setAttribute("aria-label", "Namen entfernen: " + player.name);
+      remove.setAttribute("aria-label", "Noņemt vārdu: " + player.name);
       remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M8 10v8M12 10v8M16 10v8M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
       li.append(number, name, edit, remove);
@@ -272,7 +270,7 @@
       case "question": {
         const question = Game.getQuestion(game, QUESTIONS);
         if (!question) {
-          showToast("Die aktuelle Frage wurde nicht gefunden. Das Spiel wird beendet.");
+          showToast("Pašreizējais jautājums netika atrasts. Spēle tiek beigta.");
           Game.endGame(game);
           saveGame();
           renderGame();
@@ -301,15 +299,14 @@
         const outcome = game.lastOutcome;
         const player = outcome ? Game.getPlayer(game, outcome.playerId) : null;
         el.winnerName.textContent = player ? player.name : "?";
-        el.winnerGift.textContent = "Geschenk Nr. " + (outcome ? outcome.gift : "–");
+        el.winnerGift.textContent = "dāvanu Nr. " + (outcome ? outcome.gift : "–");
         el.btnNextGiftLabel.textContent = game.openGifts.length === 0
-          ? "Ergebnis ansehen"
-          : "Nächstes Geschenk";
+          ? "Skatīt rezultātu"
+          : "Nākamā dāvana";
         showView("viewCorrect");
         buildConfetti();
         playEffect("win");
         triggerFlash(false);
-        scheduleAuto(handleNextGift, AUTO_WIN_MS);
         break;
       }
 
@@ -317,12 +314,11 @@
         const outcome = game.lastOutcome;
         const player = outcome ? Game.getPlayer(game, outcome.playerId) : null;
         el.loserName.textContent = player ? player.name : "?";
-        el.loserGift.textContent = "Geschenk Nr. " + (outcome ? outcome.gift : "–");
+        el.loserGift.textContent = "Dāvana Nr. " + (outcome ? outcome.gift : "–");
         showView("viewWrong");
         playEffect("lose");
         triggerFlash(true);
         shakeScreen();
-        scheduleAuto(handleNextPlayer, AUTO_LOSS_MS);
         break;
       }
 
@@ -339,17 +335,17 @@
         const open = game.openGifts.length;
         const active = game.activePlayerIds.length;
         el.finishedTitle.textContent = open === 0
-          ? "Alle Geschenke sind verteilt."
-          : "Spiel beendet.";
+          ? "Visas dāvanas ir izdalītas."
+          : "Spēle beigusies.";
         el.finishedSubline.textContent = open === 0
-          ? "Frohe Weihnachten!"
-          : "Die noch offenen Geschenke wurden nicht vergeben.";
+          ? "Priecīgus Ziemassvētkus!"
+          : "Atlikušās dāvanas netika izdalītas.";
 
         el.winnerList.replaceChildren();
         if (winners.length === 0) {
           const empty = document.createElement("li");
           empty.className = "no-winners";
-          empty.textContent = "In dieser Runde wurde noch kein Geschenk vergeben.";
+          empty.textContent = "Šajā kārtā vēl nav izdalīta neviena dāvana.";
           el.winnerList.appendChild(empty);
         } else {
           winners.forEach(function (winner) {
@@ -430,7 +426,7 @@
     if (reduceMotion.matches) return;
     const colors = ["#ffe3a3", "#e3b25a", "#fff7e8", "#45b98d", "#c54a54", "#a9c8b1"];
     const fragment = document.createDocumentFragment();
-    for (let i = 0; i < 38; i += 1) {
+    for (let i = 0; i < 26; i += 1) {
       const piece = document.createElement("i");
       if (i % 8 === 0) {
         piece.className = "star";
@@ -448,15 +444,15 @@
     }
     // Feuerwerk-Salven
     const burstColors = ["#ffe3a3", "#ff8f9c", "#7fe0b6", "#fff7e8", "#9cc8ff"];
-    for (let b = 0; b < 5; b += 1) {
+    for (let b = 0; b < 4; b += 1) {
       const firework = document.createElement("div");
       firework.className = "firework";
       firework.style.setProperty("--x", (12 + Math.random() * 76).toFixed(0) + "%");
       firework.style.setProperty("--y", (10 + Math.random() * 38).toFixed(0) + "%");
       const color = burstColors[Math.floor(Math.random() * burstColors.length)];
       const baseDelay = b * 0.28;
-      for (let p = 0; p < 18; p += 1) {
-        const angle = (p / 18) * Math.PI * 2;
+      for (let p = 0; p < 12; p += 1) {
+        const angle = (p / 12) * Math.PI * 2;
         const dist = 60 + Math.random() * 60;
         const spark = document.createElement("b");
         spark.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(0) + "px");
@@ -468,7 +464,7 @@
       fragment.appendChild(firework);
     }
     // aufsteigende Geschenke
-    for (let g = 0; g < 7; g += 1) {
+    for (let g = 0; g < 5; g += 1) {
       const gift = document.createElement("span");
       gift.className = "gift-rise";
       gift.textContent = g % 2 ? "🎁" : "🎄";
@@ -715,7 +711,7 @@
     if (!el.answerPanel) return;
     el.answerPanel.hidden = true;
     el.btnRevealAnswer.setAttribute("aria-expanded", "false");
-    el.answerToggleLabel.textContent = "Atbildi · Antwort zeigen";
+    el.answerToggleLabel.textContent = "Parādīt atbildi";
   }
 
   function toggleAnswer() {
@@ -724,8 +720,8 @@
     el.answerPanel.hidden = !willShow;
     el.btnRevealAnswer.setAttribute("aria-expanded", willShow ? "true" : "false");
     el.answerToggleLabel.textContent = willShow
-      ? "Paslēpt · Antwort verbergen"
-      : "Atbildi · Antwort zeigen";
+      ? "Paslēpt atbildi"
+      : "Parādīt atbildi";
     if (willShow) {
       if (Sounds) Sounds.reveal();
       try {
@@ -745,7 +741,7 @@
     const on = Sounds.isEnabled();
     el.btnSound.classList.toggle("is-muted", !on);
     el.btnSound.setAttribute("aria-pressed", on ? "true" : "false");
-    el.btnSound.setAttribute("aria-label", on ? "Ton ausschalten" : "Ton einschalten");
+    el.btnSound.setAttribute("aria-label", on ? "Izslēgt skaņu" : "Ieslēgt skaņu");
   }
 
   function handleSoundToggle() {
@@ -777,8 +773,7 @@
 
   function resumeAutoForStep() {
     if (!game) return;
-    if (game.step === "correct") scheduleAuto(handleNextGift, AUTO_WIN_MS);
-    else if (game.step === "wrong") scheduleAuto(handleNextPlayer, AUTO_LOSS_MS);
+    // Nach Sieg oder Niederlage wird bewusst auf den Spieler gewartet (kein Auto-Weiter).
   }
 
   function runAction(expectedStep, action) {
@@ -792,7 +787,7 @@
       action();
     } catch (error) {
       if (window.console && console.error) console.error(error);
-      showToast(error && error.message ? error.message : "Etwas ist schiefgelaufen.");
+      showToast(error && error.message ? error.message : "Kaut kas nogāja greizi.");
       if (game) renderGame();
     } finally {
       window.setTimeout(function () {
@@ -808,7 +803,7 @@
     event.preventDefault();
     const name = cleanName(el.nameInput.value);
     if (!name) {
-      showFormError("Bitte einen Namen eingeben.");
+      showFormError("Lūdzu, ievadi vārdu.");
       el.nameInput.focus();
       return;
     }
@@ -866,7 +861,7 @@
     if (game) return;
     const names = draft.players.map(function (player) { return player.name; });
     if (names.length === 0) {
-      showFormError("Füge mindestens einen Namen hinzu.");
+      showFormError("Pievieno vismaz vienu vārdu.");
       el.nameInput.focus();
       return;
     }
@@ -877,7 +872,7 @@
       el.nameInput.value = "";
       clearFormError();
     } catch (error) {
-      showFormError(error && error.message ? error.message : "Das Spiel konnte nicht gestartet werden.");
+      showFormError(error && error.message ? error.message : "Spēli neizdevās sākt.");
       return;
     }
     renderGame();
@@ -957,8 +952,8 @@
     clearAutoTimer();
     el.confirmTitle.textContent = options.title;
     el.confirmText.textContent = options.text;
-    el.btnConfirmRestart.textContent = options.confirmLabel || "Neu starten";
-    el.btnCancelRestart.textContent = options.cancelLabel || "Weiterspielen";
+    el.btnConfirmRestart.textContent = options.confirmLabel || "Sākt no jauna";
+    el.btnCancelRestart.textContent = options.cancelLabel || "Turpināt spēli";
     try {
       el.confirmDialog.showModal();
     } catch (error) {
@@ -985,12 +980,12 @@
   function requestRestart() {
     const finished = !game || game.step === "finished";
     openConfirm({
-      title: finished ? "Neues Spiel?" : "Neu starten?",
+      title: finished ? "Jauna spēle?" : "Sākt no jauna?",
       text: finished
-        ? "Die Ergebnisübersicht wird geschlossen. Die Spielernamen bleiben für die nächste Runde erhalten."
-        : "Der laufende Spielstand wird gelöscht. Die Spielernamen bleiben erhalten und können vor dem nächsten Start angepasst werden.",
-      confirmLabel: "Neu starten",
-      cancelLabel: finished ? "Zurück" : "Weiterspielen"
+        ? "Rezultātu pārskats tiks aizvērts. Spēlētāju vārdi paliks nākamajai kārtai."
+        : "Pašreizējā spēles gaita tiks dzēsta. Spēlētāju vārdi paliks, un tos var izmainīt pirms nākamā starta.",
+      confirmLabel: "Sākt no jauna",
+      cancelLabel: finished ? "Atpakaļ" : "Turpināt spēli"
     }).then(function (confirmed) {
       if (confirmed) resetToSetup();
     });
@@ -1162,7 +1157,7 @@
     const running = url !== "";
     const presenting = tvPresenting();
     el.tvCastState.hidden = !presenting;
-    el.tvCastState.textContent = "✓ Fernseher per Miracast verbunden";
+    el.tvCastState.textContent = "✓ Televizors savienots ar Miracast";
     el.tvUrl.hidden = !running;
     el.tvClients.hidden = !running;
     if (running) {
@@ -1170,11 +1165,11 @@
       let count = 0;
       try { count = Number(Bridge.clients()) || 0; } catch (error) { count = 0; }
       el.tvClients.textContent = count > 0
-        ? "✓ " + count + (count === 1 ? " Fernseher verbunden" : " Fernseher verbunden")
-        : "Noch kein Fernseher verbunden …";
-      el.tvText.textContent = "Öffne diese Adresse im Browser deines Fernsehers (gleiches WLAN).";
+        ? "✓ Savienoti televizori: " + count
+        : "Televizors vēl nav savienots …";
+      el.tvText.textContent = "Atver šo adresi televizora pārlūkā (tas pats WLAN).";
     }
-    el.btnTvToggle.textContent = running ? "Adress-Übertragung beenden" : "Per Adresse starten";
+    el.btnTvToggle.textContent = running ? "Beigt adreses pārraidi" : "Sākt ar adresi";
     el.btnTvToggle.classList.toggle("btn-rose", running);
     el.btnTvToggle.classList.toggle("btn-gold", !running);
     [el.btnTv].forEach(function (button) {
@@ -1200,12 +1195,12 @@
     if (!Bridge) return;
     if (tvRunning() !== "") {
       try { Bridge.stop(); } catch (error) { /* ignorieren */ }
-      el.tvText.textContent = "Fernseher in der Systemliste antippen – das Spiel erscheint dann automatisch auf dem TV.";
+      el.tvText.textContent = "Izvēlies televizoru sistēmas sarakstā – spēle uz TV parādīsies automātiski.";
     } else {
       let result = "";
       try { result = String(Bridge.start() || ""); } catch (error) { result = "ERR"; }
       if (result.indexOf("ERR") === 0 || result === "") {
-        el.tvText.textContent = "Kein WLAN gefunden. Bitte das Handy mit dem WLAN verbinden und erneut versuchen.";
+        el.tvText.textContent = "WLAN nav atrasts. Savieno tālruni ar WLAN un mēģini vēlreiz.";
       } else {
         pushTv();
       }
@@ -1265,19 +1260,19 @@
 
   function connectTv() {
     if (typeof window.EventSource !== "function") {
-      setTvStatus("Dieser Browser unterstützt die Übertragung nicht.", false);
+      setTvStatus("Šis pārlūks neatbalsta pārraidi.", false);
       return;
     }
     const source = new EventSource("/events");
-    source.onopen = function () { setTvStatus("Verbunden mit dem Handy", true); };
+    source.onopen = function () { setTvStatus("Savienots ar tālruni", true); };
     source.onmessage = function (event) {
       try {
         applyRemote(JSON.parse(event.data));
-        setTvStatus("Verbunden mit dem Handy", true);
+        setTvStatus("Savienots ar tālruni", true);
       } catch (error) { /* ungültige Nachricht ignorieren */ }
     };
     source.onerror = function () {
-      setTvStatus("Verbindung unterbrochen – versuche es erneut …", false);
+      setTvStatus("Savienojums pārtrūcis – mēģina vēlreiz …", false);
     };
   }
 
@@ -1330,7 +1325,7 @@
       el.btnTvToggle.addEventListener("click", toggleTv);
       el.btnTvCast.addEventListener("click", function () {
         try { Bridge.castSettings(); } catch (error) { /* ignorieren */ }
-        el.tvText.textContent = "In der Liste den Fernseher wählen und zurück zur App wechseln. Falls nichts erscheint: Einstellungen → Verbundene Geräte → Bildschirm übertragen.";
+        el.tvText.textContent = "Sarakstā izvēlies televizoru un atgriezies lietotnē. Ja nekas neparādās: Iestatījumi → Savienotās ierīces → Ekrāna pārraide.";
       });
       el.tvDialog.addEventListener("close", function () {
         if (tvPoll) {
@@ -1345,8 +1340,8 @@
     if (game) {
       renderGame();
       showToast(game.step === "finished"
-        ? "Letztes Ergebnis wiederhergestellt."
-        : "Laufendes Spiel wiederhergestellt.");
+        ? "Pēdējais rezultāts atjaunots."
+        : "Notiekošā spēle atjaunota.");
     } else {
       showSetup();
     }

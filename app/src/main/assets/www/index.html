@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="de">
+<html lang="lv">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09231d">
-  <meta name="description" content="Offline-Spiel für die Weihnachtsabend-Geschenkvergabe mit zufälligen Geschenken, Spielern und zweisprachigen Quizfragen.">
-  <title>Weihnachtsabend – Das Geschenke-Quiz</title>
+  <meta name="description" content="Bezsaistes spēle dāvanu izdalīšanai Ziemassvētku vakarā ar nejaušām dāvanām, spēlētājiem un divvalodu viktorīnas jautājumiem.">
+  <title>Ziemassvētku vakars – Dāvanu viktorīna</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -23,23 +23,23 @@
     <header class="topbar" id="topbar" hidden>
       <div class="topbar-brand">
         <span class="brand-star" aria-hidden="true">✦</span>
-        <span class="brand-word">Weihnachtsabend</span>
+        <span class="brand-word">Ziemassvētku vakars</span>
       </div>
-      <div class="topbar-stats" aria-label="Spielstand">
-        <span class="stat"><b id="statGifts">0</b><span>Geschenke</span></span>
+      <div class="topbar-stats" aria-label="Spēles stāvoklis">
+        <span class="stat"><b id="statGifts">0</b><span>Dāvanas</span></span>
         <span class="stat-sep" aria-hidden="true"></span>
-        <span class="stat"><b id="statPlayers">0</b><span>Spieler</span></span>
+        <span class="stat"><b id="statPlayers">0</b><span>Spēlētāji</span></span>
       </div>
-      <button class="sound-button tv-button" id="btnTv" type="button" aria-label="Auf den Fernseher übertragen" title="Auf TV übertragen" hidden>
+      <button class="sound-button tv-button" id="btnTv" type="button" aria-label="Pārraidīt uz televizoru" title="Pārraidīt uz TV" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 17v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
-      <button class="sound-button" id="btnSound" type="button" aria-label="Ton ausschalten" aria-pressed="true" title="Ton an/aus">
+      <button class="sound-button" id="btnSound" type="button" aria-label="Izslēgt skaņu" aria-pressed="true" title="Skaņa ieslēgta/izslēgta">
         <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 8.2a5 5 0 0 1 0 7.6M19 5.6a8.5 8.5 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
-      <button class="restart-button" id="btnRestart" type="button" aria-label="Spiel neu starten">
+      <button class="restart-button" id="btnRestart" type="button" aria-label="Sākt spēli no jauna">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Neu</span>
+        <span>Jauna</span>
       </button>
     </header>
 
@@ -52,50 +52,50 @@
             <div class="ornament" aria-hidden="true">
               <span></span><i>✦</i><span></span>
             </div>
-            <p class="eyebrow">Ein Spiel für den Heiligen Abend</p>
-            <h1 id="setupTitle">Weihnachts<span>abend</span></h1>
-            <p class="tv-only tv-wait">Gleich geht's los …</p>
+            <p class="eyebrow">Spēle Ziemassvētku vakaram</p>
+            <h1 id="setupTitle">Ziemassvētku <span>vakars</span></h1>
+            <p class="tv-only tv-wait">Drīz sāksim …</p>
             <button class="btn btn-quiet tv-open" id="btnTvSetup" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 17v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-              <span>Auf TV übertragen</span>
+              <span>Pārraidīt uz TV</span>
             </button>
           </header>
 
           <div class="setup-grid">
             <section class="panel" aria-labelledby="playersHeading">
               <div class="panel-head">
-                <h2 id="playersHeading">Wer spielt mit?</h2>
+                <h2 id="playersHeading">Kas spēlē?</h2>
                 <span class="count-badge" id="playerCount">0</span>
               </div>
 
               <form class="name-form" id="addForm" novalidate>
-                <label class="sr-only" for="nameInput">Spielername</label>
+                <label class="sr-only" for="nameInput">Spēlētāja vārds</label>
                 <input id="nameInput" name="name" type="text" inputmode="text" autocomplete="off"
-                       maxlength="48" placeholder="Name eingeben" aria-describedby="formError">
-                <button class="btn btn-add" id="btnAdd" type="submit">Hinzufügen</button>
+                       maxlength="48" placeholder="Ievadi vārdu" aria-describedby="formError">
+                <button class="btn btn-add" id="btnAdd" type="submit">Pievienot</button>
               </form>
               <p class="form-error" id="formError" role="alert" hidden></p>
               <div class="form-meta">
-                <button class="cancel-edit" id="btnCancelEdit" type="button" hidden>Bearbeitung abbrechen</button>
+                <button class="cancel-edit" id="btnCancelEdit" type="button" hidden>Atcelt rediģēšanu</button>
               </div>
 
               <div class="player-list-wrap">
                 <ul class="player-list" id="playerList" aria-live="polite"></ul>
                 <div class="empty-state" id="emptyPlayers">
                   <span class="empty-star" aria-hidden="true">✧</span>
-                  <p>Noch niemand dabei.</p>
+                  <p>Pagaidām neviena nav.</p>
                 </div>
               </div>
             </section>
 
             <aside class="gift-preview" aria-labelledby="giftPreviewHeading">
-              <p class="preview-kicker" id="giftPreviewHeading">Daraus werden</p>
+              <p class="preview-kicker" id="giftPreviewHeading">Tātad būs</p>
               <div class="gift-count">
                 <span id="giftCount">0</span>
-                <small>Geschenke</small>
+                <small>dāvanas</small>
               </div>
               <button class="btn btn-primary btn-start" id="btnStart" type="button" disabled>
-                <span>Spiel starten</span>
+                <span>Sākt spēli</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </aside>
@@ -106,12 +106,12 @@
       <!-- ================= GIFT ================= -->
       <section class="view view-gift" id="viewGift" aria-labelledby="giftScreenTitle" hidden>
         <div class="gift-stage">
-          <p class="kicker">Die nächste Auslosung</p>
-          <h2 class="screen-label" id="giftScreenTitle">Geschenk</h2>
+          <p class="kicker">Nākamā izloze</p>
+          <h2 class="screen-label" id="giftScreenTitle">Dāvana</h2>
           <div class="gift-number" id="giftNumber" aria-live="polite">–</div>
-          <p class="gift-of">von <span id="giftTotal">0</span> Geschenken</p>
+          <p class="gift-of">no <span id="giftTotal">0</span> dāvanām</p>
           <button class="btn btn-gold btn-wide" id="btnDrawPlayer" type="button">
-            <span>Spieler ziehen</span>
+            <span>Izvilkt spēlētāju</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -120,11 +120,11 @@
       <!-- ================= PLAYER ================= -->
       <section class="view view-player" id="viewPlayer" aria-labelledby="playerScreenTitle" hidden>
         <div class="player-stage">
-          <p class="kicker">Für Geschenk <b class="inline-gift" id="playerGift">–</b></p>
-          <h2 class="screen-label" id="playerScreenTitle">Ausgelost wird</h2>
+          <p class="kicker">Dāvanai <b class="inline-gift" id="playerGift">–</b></p>
+          <h2 class="screen-label" id="playerScreenTitle">Tiek izlozēts</h2>
           <div class="player-name" id="playerName" aria-live="polite">–</div>
           <button class="btn btn-gold btn-wide" id="btnShowQuestion" type="button">
-            <span>Frage anzeigen</span>
+            <span>Rādīt jautājumu</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -133,19 +133,19 @@
       <!-- ================= QUESTION ================= -->
       <section class="view view-question" id="viewQuestion" aria-labelledby="questionScreenTitle" hidden>
         <div class="question-top">
-          <span class="question-chip">Geschenk <b id="qGift">–</b></span>
+          <span class="question-chip">Dāvana <b id="qGift">–</b></span>
           <span class="question-chip question-chip-name" id="qPlayer">–</span>
         </div>
         <div class="question-scroll" id="questionScroll">
           <div class="question-card">
-            <h2 class="sr-only" id="questionScreenTitle">Quizfrage</h2>
+            <h2 class="sr-only" id="questionScreenTitle">Viktorīnas jautājums</h2>
             <span class="lang-tag lang-primary">Latviešu</span>
             <p class="question-lv" id="questionLv"></p>
             <div class="question-rule" aria-hidden="true"></div>
             <span class="lang-tag">English</span>
             <p class="question-en" id="questionEn"></p>
             <div class="answer-panel" id="answerPanel" hidden>
-              <span class="lang-tag lang-answer">Atbilde · Antwort</span>
+              <span class="lang-tag lang-answer">Atbilde</span>
               <p class="answer-lv" id="answerLv"></p>
               <p class="answer-en" id="answerEn"></p>
             </div>
@@ -153,7 +153,7 @@
         </div>
         <button class="answer-toggle" id="btnRevealAnswer" type="button" aria-expanded="false" aria-controls="answerPanel">
           <span class="answer-toggle-icon" aria-hidden="true">?</span>
-          <span id="answerToggleLabel">Atbildi · Antwort zeigen</span>
+          <span id="answerToggleLabel">Parādīt atbildi</span>
         </button>
         <div class="answer-actions">
           <button class="answer-btn answer-correct" id="btnCorrect" type="button" aria-label="Pareizi – Correct">
@@ -182,11 +182,11 @@
             </svg>
           </div>
           <p class="kicker gold">Correct · Pareizi</p>
-          <h2 id="correctTitle">Richtig!</h2>
+          <h2 id="correctTitle">Pareizi!</h2>
           <p class="winner-name" id="winnerName">–</p>
-          <p class="winner-copy">bekommt <b id="winnerGift">Geschenk Nr. –</b>.</p>
+          <p class="winner-copy">saņem <b id="winnerGift">dāvanu Nr. –</b>.</p>
           <button class="btn btn-gold btn-wide" id="btnNextGift" type="button">
-            <span id="btnNextGiftLabel">Nächstes Geschenk</span>
+            <span id="btnNextGiftLabel">Nākamā dāvana</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -205,11 +205,11 @@
             </svg>
           </div>
           <p class="kicker coral">Wrong · Nepareizi</p>
-          <h2 id="wrongTitle">Oops!</h2>
+          <h2 id="wrongTitle">Ak vai!</h2>
           <p class="winner-name" id="loserName">–</p>
-          <p class="winner-copy"><b id="loserGift">Geschenk Nr. –</b> bleibt offen.</p>
+          <p class="winner-copy"><b id="loserGift">Dāvana Nr. –</b> paliek neizdalīta.</p>
           <button class="btn btn-rose btn-wide" id="btnNextPlayer" type="button">
-            <span>Nächster Spieler</span>
+            <span>Nākamais spēlētājs</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -219,16 +219,16 @@
       <section class="view view-message" id="viewExhausted" aria-labelledby="exhaustedTitle" hidden>
         <div class="message-card">
           <div class="message-icon" aria-hidden="true">✧</div>
-          <p class="kicker coral">Fragenpool aufgebraucht</p>
-          <h2 id="exhaustedTitle">Keine neue Frage mehr.</h2>
+          <p class="kicker coral">Jautājumi beigušies</p>
+          <h2 id="exhaustedTitle">Jaunu jautājumu vairs nav.</h2>
           <div class="message-stats">
-            <span><b id="exhaustedTotal">100</b> Fragen verwendet</span>
-            <span><b id="exhaustedGifts">0</b> Geschenke offen</span>
-            <span><b id="exhaustedPlayers">0</b> Spieler aktiv</span>
+            <span><b id="exhaustedTotal">100</b> jautājumi izmantoti</span>
+            <span><b id="exhaustedGifts">0</b> dāvanas nav izdalītas</span>
+            <span><b id="exhaustedPlayers">0</b> spēlētāji spēlē</span>
           </div>
           <div class="message-actions">
-            <button class="btn btn-primary" id="btnEndGame" type="button">Spiel beenden</button>
-            <button class="btn btn-quiet" id="btnRestartExhausted" type="button">Neu starten</button>
+            <button class="btn btn-primary" id="btnEndGame" type="button">Beigt spēli</button>
+            <button class="btn btn-quiet" id="btnRestartExhausted" type="button">Sākt no jauna</button>
           </div>
         </div>
       </section>
@@ -237,12 +237,12 @@
       <section class="view view-message" id="viewFinished" aria-labelledby="finishedTitle" hidden>
         <div class="message-card finished-card">
           <div class="message-icon" aria-hidden="true">✦</div>
-          <p class="kicker gold">Weihnachtsabend</p>
-          <h2 id="finishedTitle">Alle Geschenke sind verteilt.</h2>
-          <p id="finishedSubline">Frohe Weihnachten!</p>
+          <p class="kicker gold">Ziemassvētku vakars</p>
+          <h2 id="finishedTitle">Visas dāvanas ir izdalītas.</h2>
+          <p id="finishedSubline">Priecīgus Ziemassvētkus!</p>
           <ol class="winner-list" id="winnerList"></ol>
           <button class="btn btn-gold btn-wide" id="btnNewGame" type="button">
-            <span>Neues Spiel</span>
+            <span>Jauna spēle</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -254,11 +254,11 @@
   <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
     <div class="dialog-card">
       <div class="dialog-icon" aria-hidden="true">↻</div>
-      <h2 id="confirmTitle">Neu starten?</h2>
-      <p id="confirmText">Der laufende Spielstand wird gelöscht.</p>
+      <h2 id="confirmTitle">Sākt no jauna?</h2>
+      <p id="confirmText">Pašreizējā spēles gaita tiks dzēsta.</p>
       <div class="dialog-actions">
-        <button class="btn btn-quiet" id="btnCancelRestart" type="button">Weiterspielen</button>
-        <button class="btn btn-rose" id="btnConfirmRestart" type="button">Neu starten</button>
+        <button class="btn btn-quiet" id="btnCancelRestart" type="button">Turpināt spēli</button>
+        <button class="btn btn-rose" id="btnConfirmRestart" type="button">Sākt no jauna</button>
       </div>
     </div>
   </dialog>
@@ -266,29 +266,29 @@
   <dialog class="confirm-dialog" id="tvDialog" aria-labelledby="tvTitle">
     <div class="dialog-card">
       <div class="dialog-icon" aria-hidden="true">📺</div>
-      <h2 id="tvTitle">Auf den Fernseher</h2>
-      <p id="tvText">Fernseher in der Systemliste antippen – das Spiel erscheint dann automatisch auf dem TV.</p>
-      <button class="btn btn-gold tv-cast" id="btnTvCast" type="button">Mit TV verbinden (Miracast)</button>
+      <h2 id="tvTitle">Uz televizoru</h2>
+      <p id="tvText">Izvēlies televizoru sistēmas sarakstā – spēle uz TV parādīsies automātiski.</p>
+      <button class="btn btn-gold tv-cast" id="btnTvCast" type="button">Savienot ar TV (Miracast)</button>
       <p class="tv-clients" id="tvCastState" hidden></p>
-      <p class="tv-hint">Anderer Fernseher? Per Browser-Adresse:</p>
+      <p class="tv-hint">Cits televizors? Ar pārlūka adresi:</p>
       <p class="tv-url" id="tvUrl" hidden></p>
       <p class="tv-clients" id="tvClients" hidden></p>
       <div class="dialog-actions">
-        <button class="btn btn-quiet" id="btnTvClose" type="button">Schließen</button>
-        <button class="btn btn-gold" id="btnTvToggle" type="button">Per Adresse starten</button>
+        <button class="btn btn-quiet" id="btnTvClose" type="button">Aizvērt</button>
+        <button class="btn btn-gold" id="btnTvToggle" type="button">Sākt ar adresi</button>
       </div>
     </div>
   </dialog>
 
   <div class="tv-start tv-only" id="tvStart" hidden>
     <div class="tv-start-card">
-      <p class="eyebrow">Weihnachtsabend</p>
-      <h2>Bereit für den Fernseher</h2>
-      <p>Mit OK bzw. Enter starten – damit ist auch der Ton aktiv.</p>
-      <button class="btn btn-gold tv-keep" id="btnTvStart" type="button">OK – los geht's</button>
+      <p class="eyebrow">Ziemassvētku vakars</p>
+      <h2>Gatavs televizoram</h2>
+      <p>Nospied OK vai Enter, lai sāktu – tad ieslēgsies arī skaņa.</p>
+      <button class="btn btn-gold tv-keep" id="btnTvStart" type="button">OK – sākam!</button>
     </div>
   </div>
-  <div class="tv-status tv-only" id="tvStatus" aria-hidden="true">Verbinde mit dem Handy …</div>
+  <div class="tv-status tv-only" id="tvStatus" aria-hidden="true">Savienojas ar tālruni …</div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="screen-flash" id="screenFlash" aria-hidden="true"></div>

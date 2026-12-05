@@ -90,7 +90,7 @@
       .filter(function (name) { return name.length > 0; });
 
     if (cleanNames.length === 0) {
-      throw new GameError("NO_PLAYERS", "Mindestens ein Spielername wird benötigt.");
+      throw new GameError("NO_PLAYERS", "Nepieciešams vismaz viens spēlētāja vārds.");
     }
 
     const players = cleanNames.map(function (name, index) {
@@ -123,12 +123,12 @@
 
   function assertStep(state, expected) {
     if (!state || STEPS.indexOf(state.step) < 0) {
-      throw new GameError("BAD_STATE", "Ungültiger Spielzustand.");
+      throw new GameError("BAD_STATE", "Nederīgs spēles stāvoklis.");
     }
     if (state.step !== expected) {
       throw new GameError(
         "WRONG_STEP",
-        "Diese Aktion ist im Schritt \"" + state.step + "\" nicht erlaubt."
+        "Šī darbība solī \"" + state.step + "\" nav atļauta."
       );
     }
   }
@@ -143,7 +143,7 @@
     assertStep(state, "gift");
     const rng = (options && options.rng) || defaultRandom;
     if (!state.openGifts.includes(state.currentGift)) {
-      throw new GameError("GIFT_NOT_OPEN", "Das aktuelle Geschenk ist nicht mehr offen.");
+      throw new GameError("GIFT_NOT_OPEN", "Pašreizējā dāvana vairs nav pieejama.");
     }
     let candidates = state.activePlayerIds.filter(function (id) {
       return !state.failedForCurrentGift.includes(id);
@@ -155,7 +155,7 @@
       reset = true;
     }
     if (candidates.length === 0) {
-      throw new GameError("NO_ACTIVE_PLAYERS", "Es sind keine aktiven Spieler mehr verfügbar.");
+      throw new GameError("NO_ACTIVE_PLAYERS", "Aktīvu spēlētāju vairs nav.");
     }
     state.currentPlayerId = pick(candidates, rng);
     state.currentQuestionId = null;
@@ -174,7 +174,7 @@
     assertStep(state, "player");
     const rng = (options && options.rng) || defaultRandom;
     if (!Array.isArray(questionPool) || questionPool.length === 0) {
-      throw new GameError("NO_QUESTIONS", "Der Fragenpool ist leer.");
+      throw new GameError("NO_QUESTIONS", "Jautājumu saraksts ir tukšs.");
     }
     const unused = questionPool.filter(function (question) {
       return !state.usedQuestionIds.includes(question.id);
@@ -186,7 +186,7 @@
     }
     const question = pick(unused, rng);
     if (!question || typeof question.id !== "string") {
-      throw new GameError("BAD_QUESTION", "Die gezogene Frage ist ungültig.");
+      throw new GameError("BAD_QUESTION", "Izvilktais jautājums nav derīgs.");
     }
     state.currentQuestionId = question.id;
     state.step = "question";
@@ -201,13 +201,13 @@
   function answerQuestion(state, correct) {
     assertStep(state, "question");
     if (!state.currentQuestionId) {
-      throw new GameError("NO_CURRENT_QUESTION", "Es ist keine Frage ausgewählt.");
+      throw new GameError("NO_CURRENT_QUESTION", "Nav izvēlēts neviens jautājums.");
     }
     if (state.usedQuestionIds.includes(state.currentQuestionId)) {
-      throw new GameError("QUESTION_ALREADY_USED", "Diese Frage wurde bereits beantwortet.");
+      throw new GameError("QUESTION_ALREADY_USED", "Uz šo jautājumu jau ir atbildēts.");
     }
     if (!state.activePlayerIds.includes(state.currentPlayerId)) {
-      throw new GameError("PLAYER_NOT_ACTIVE", "Der ausgewählte Spieler ist nicht mehr aktiv.");
+      throw new GameError("PLAYER_NOT_ACTIVE", "Izvēlētais spēlētājs vairs nav aktīvs.");
     }
 
     const outcome = {
@@ -316,7 +316,7 @@
   function endGame(state) {
     if (state.step === "finished") return state;
     if (state.step === "setup") {
-      throw new GameError("NOT_RUNNING", "Es läuft noch kein Spiel.");
+      throw new GameError("NOT_RUNNING", "Spēle vēl nenotiek.");
     }
     state.step = "finished";
     state.currentGift = null;
