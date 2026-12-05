@@ -267,12 +267,15 @@
     <div class="dialog-card">
       <div class="dialog-icon" aria-hidden="true">📺</div>
       <h2 id="tvTitle">Auf den Fernseher</h2>
-      <p id="tvText">Handy und Fernseher müssen im selben WLAN sein.</p>
+      <p id="tvText">Fernseher in der Systemliste antippen – das Spiel erscheint dann automatisch auf dem TV.</p>
+      <button class="btn btn-gold tv-cast" id="btnTvCast" type="button">Mit TV verbinden (Miracast)</button>
+      <p class="tv-clients" id="tvCastState" hidden></p>
+      <p class="tv-hint">Anderer Fernseher? Per Browser-Adresse:</p>
       <p class="tv-url" id="tvUrl" hidden></p>
       <p class="tv-clients" id="tvClients" hidden></p>
       <div class="dialog-actions">
         <button class="btn btn-quiet" id="btnTvClose" type="button">Schließen</button>
-        <button class="btn btn-gold" id="btnTvToggle" type="button">Übertragung starten</button>
+        <button class="btn btn-gold" id="btnTvToggle" type="button">Per Adresse starten</button>
       </div>
     </div>
   </dialog>

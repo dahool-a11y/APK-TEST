@@ -15,6 +15,7 @@
   // ?tv=1: Anzeige-Modus für den Fernseher (spiegelt den Spielstand vom Handy).
   const TV_MODE = new URLSearchParams(window.location.search).has("tv");
   const Bridge = !TV_MODE && window.AndroidTV ? window.AndroidTV : null;
+  const EMBEDDED_TV = TV_MODE && window.location.hostname === "appassets.androidplatform.net";
   let lastRemote = "";
   let tvPoll = null;
   let tvStatusTimer = null;
@@ -60,7 +61,7 @@
       "confirmDialog", "confirmTitle", "confirmText", "btnCancelRestart", "btnConfirmRestart",
       "toast", "snow", "screenFlash",
       "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
-      "btnTvClose", "btnTvToggle", "tvStart", "btnTvStart", "tvStatus"
+      "btnTvClose", "btnTvToggle", "btnTvCast", "tvCastState", "tvStart", "btnTvStart", "tvStatus"
     ].forEach(function (id) {
       el[id] = byId(id);
     });
@@ -1151,10 +1152,17 @@
     try { return Bridge ? String(Bridge.status() || "") : ""; } catch (error) { return ""; }
   }
 
+  function tvPresenting() {
+    try { return !!(Bridge && Bridge.presenting && Bridge.presenting()); } catch (error) { return false; }
+  }
+
   function refreshTvDialog() {
     if (!Bridge) return;
     const url = tvRunning();
     const running = url !== "";
+    const presenting = tvPresenting();
+    el.tvCastState.hidden = !presenting;
+    el.tvCastState.textContent = "✓ Fernseher per Miracast verbunden";
     el.tvUrl.hidden = !running;
     el.tvClients.hidden = !running;
     if (running) {
@@ -1166,11 +1174,11 @@
         : "Noch kein Fernseher verbunden …";
       el.tvText.textContent = "Öffne diese Adresse im Browser deines Fernsehers (gleiches WLAN).";
     }
-    el.btnTvToggle.textContent = running ? "Übertragung beenden" : "Übertragung starten";
+    el.btnTvToggle.textContent = running ? "Adress-Übertragung beenden" : "Per Adresse starten";
     el.btnTvToggle.classList.toggle("btn-rose", running);
     el.btnTvToggle.classList.toggle("btn-gold", !running);
     [el.btnTv].forEach(function (button) {
-      if (button) button.classList.toggle("is-live", running);
+      if (button) button.classList.toggle("is-live", running || presenting);
     });
   }
 
@@ -1192,7 +1200,7 @@
     if (!Bridge) return;
     if (tvRunning() !== "") {
       try { Bridge.stop(); } catch (error) { /* ignorieren */ }
-      el.tvText.textContent = "Handy und Fernseher müssen im selben WLAN sein.";
+      el.tvText.textContent = "Fernseher in der Systemliste antippen – das Spiel erscheint dann automatisch auf dem TV.";
     } else {
       let result = "";
       try { result = String(Bridge.start() || ""); } catch (error) { result = "ERR"; }
@@ -1277,6 +1285,14 @@
     document.documentElement.classList.add("tv-mode");
     fitTv();
     window.addEventListener("resize", fitTv);
+    // Eingebettet (Miracast-Zweitbildschirm): Zustand kommt direkt von der App.
+    window.__tvReceive = function (json) {
+      try { applyRemote(JSON.parse(json)); } catch (error) { /* ignorieren */ }
+    };
+    if (EMBEDDED_TV) {
+      showSetup();
+      return;
+    }
     el.tvStart.hidden = false;
     el.btnTvStart.addEventListener("click", function () {
       if (Sounds) {
@@ -1312,6 +1328,10 @@
       el.btnTvSetup.addEventListener("click", openTvDialog);
       el.btnTvClose.addEventListener("click", closeTvDialog);
       el.btnTvToggle.addEventListener("click", toggleTv);
+      el.btnTvCast.addEventListener("click", function () {
+        try { Bridge.castSettings(); } catch (error) { /* ignorieren */ }
+        el.tvText.textContent = "In der Liste den Fernseher wählen und zurück zur App wechseln. Falls nichts erscheint: Einstellungen → Verbundene Geräte → Bildschirm übertragen.";
+      });
       el.tvDialog.addEventListener("close", function () {
         if (tvPoll) {
           window.clearInterval(tvPoll);

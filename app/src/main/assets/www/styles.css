@@ -2196,6 +2196,19 @@ input:focus-visible {
   word-break: break-all;
 }
 
+.tv-cast {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 18px;
+}
+
+.tv-hint {
+  margin: 18px 0 0;
+  color: var(--cream-muted);
+  font-size: .88rem;
+  text-align: center;
+}
+
 .tv-clients {
   margin: 10px 0 0;
   color: var(--cream-muted);
