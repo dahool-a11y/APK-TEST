@@ -21,7 +21,7 @@ import kotlin.concurrent.thread
  * Pegelanzeige und Mithören). Fällt die Kamera aus, bekommt der Stream Stille,
  * damit Twitch eine durchgehende Tonspur behält.
  */
-class CameraAudioSource : AudioSource() {
+class CameraAudioSource(private val diagnostics: Diagnostics) : AudioSource() {
 
     private class Timed(val data: ByteArray, val due: Long)
 
@@ -169,6 +169,8 @@ class CameraAudioSource : AudioSource() {
         val silenceStep = 4096L / 4 * 1_000_000_000L / PcmConverter.OUTPUT_RATE
         configChanged = config != null
         var pending: Timed? = null
+        // Nur für die A/V-Messung: Pakete, die im Dekoder stecken
+        var inDecoder = 0
         while (true) {
             try {
                 if (configChanged) {
@@ -176,6 +178,7 @@ class CameraAudioSource : AudioSource() {
                     pending = null
                     codec?.release()
                     codec = null
+                    inDecoder = 0
                     config?.let {
                         sampleRate = it.sampleRate
                         channels = it.channels
@@ -191,14 +194,17 @@ class CameraAudioSource : AudioSource() {
                 val shift = shiftMs() * 1_000_000L
                 if (pending != null && pending.due + shift > System.nanoTime()) Thread.sleep(2)
                 val decoder = codec
-                val data = pending?.takeIf { it.due + shift <= System.nanoTime() }?.data
+                val ready = pending?.takeIf { it.due + shift <= System.nanoTime() }
+                val data = ready?.data
                 if (decoder == null) pending = null
-                if (data != null && decoder != null) {
+                if (ready != null && data != null && decoder != null) {
                     val index = decoder.dequeueInputBuffer(10_000)
                     if (index >= 0) {
                         pending = null
                         decoder.getInputBuffer(index)!!.apply { clear(); put(data) }
-                        decoder.queueInputBuffer(index, 0, data.size, System.nanoTime() / 1000, 0)
+                        // Soll-Zeitpunkt mitgeben, damit sich der Rückstand am Ausgang messen lässt
+                        decoder.queueInputBuffer(index, 0, data.size, ready.due / 1000, 0)
+                        inDecoder++
                     }
                 }
                 if (decoder != null) {
@@ -211,6 +217,10 @@ class CameraAudioSource : AudioSource() {
                             val raw = ByteArray(info.size)
                             decoder.getOutputBuffer(out)!!.apply { position(info.offset); get(raw) }
                             decoder.releaseOutputBuffer(out, false)
+                            if (info.size > 0) {
+                                if (inDecoder > 0) inDecoder--
+                                diagnostics.onAudioOut(System.nanoTime() - info.presentationTimeUs * 1000, shift, inDecoder)
+                            }
                             val pcm = PcmConverter.toStereo48k(raw, sampleRate, channels)
                             measure(pcm)
                             emit(pcm)

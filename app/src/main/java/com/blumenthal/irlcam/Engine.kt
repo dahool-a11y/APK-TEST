@@ -40,9 +40,10 @@ import com.blumenthal.irlcam.overlay.Variables
 import com.blumenthal.irlcam.rtmp.Flv
 import com.blumenthal.irlcam.rtmp.RtmpServer
 import com.pedro.common.ConnectChecker
+import com.pedro.common.StreamingStatsReport
 import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
 import com.pedro.library.generic.GenericStream
-import com.pedro.library.util.BitrateAdapter
+import com.pedro.library.util.QueueAwareBitrateAdapter
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.concurrent.thread
@@ -65,7 +66,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     private val diagnostics = Diagnostics(EventLog::add)
     private val video = CameraVideoSource(diagnostics)
-    private val audio = CameraAudioSource()
+    private val audio = CameraAudioSource(diagnostics)
     private val clock = PlayoutClock(EventLog::add)
     private var server: RtmpServer? = null
     private var camera: DjiDevice? = null
@@ -214,8 +215,21 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         }
     }
 
-    private val adapter = BitrateAdapter { total ->
-        stream.setVideoBitrateOnFly((total - AUDIO_BITRATE).coerceAtLeast(500_000))
+    // Regelt die Videobitrate nach dem Füllstand der Sendeschlange, wird je Stream neu angelegt
+    private var adapter: QueueAwareBitrateAdapter? = null
+    private var videoBitrate = 0
+
+    private fun createAdapter(): QueueAwareBitrateAdapter {
+        val max = settings.bitrateKbps * 1000 + AUDIO_BITRATE
+        videoBitrate = settings.bitrateKbps * 1000
+        // Der Regler rechnet mit Bild + Ton, der Encoder bekommt nur den Bild-Anteil
+        return QueueAwareBitrateAdapter(max, MIN_VIDEO_BITRATE + AUDIO_BITRATE, BITRATE_CEILING_TTL_S) { total ->
+            val value = (total - AUDIO_BITRATE).coerceAtLeast(MIN_VIDEO_BITRATE)
+            if (value != videoBitrate) EventLog.add("Bild-Bitrate ${value / 1000} kbit/s")
+            videoBitrate = value
+            // Im Pausenbild gilt die feste Pausen-Bitrate
+            if (brb != Brb.ACTIVE) stream.setVideoBitrateOnFly(value)
+        }
     }
 
     private var initialized = false
@@ -265,6 +279,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                 // Alle 30 s eine Übersicht ins Protokoll
                 if (++reportCount % 6 == 0) {
                     EventLog.add("Puffer ${settings.bufferMs} ms · Bild-Dekoder ${video.decodeDelayMs} ms · Ton-Versatz ${settings.audioOffsetMs} ms · Vorschau ${if (preview == null) "aus (+${settings.screenOffOffsetMs} ms)" else "an"} · $text")
+                    diagnostics.avReport()?.let { EventLog.add("$it · ${audio.format}") }
                 }
             }
             changed()
@@ -511,11 +526,16 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private const val BRB_BITRATE = 150_000
-    private const val BRB_PROBE_BITRATE = 700_000
+    // Sendeschlange (Pakete, Bild und Ton; Platz für 400)
+    private const val QUEUE_EMPTY_ENOUGH = 20
+    private const val QUEUE_DROP_ON_ENTER = 160
+    private const val QUEUE_DROP_IN_BRB = 240
+    private const val MIN_VIDEO_BITRATE = 300_000
+    private const val BITRATE_CEILING_TTL_S = 60
     private const val BRB_FIRST_WAIT = 20_000L
     private const val BRB_MAX_WAIT = 120_000L
     private const val STALL_WARN_MS = 10_000L
-    private const val STALL_RETRY_MS = 20_000L
+    private const val STALL_RETRY_MS = 45_000L
 
     private const val UNSUPPORTED = "Kamera sendet kein H.264 – bitte in der Kamera H.264 einstellen"
 
@@ -548,11 +568,12 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         if (preparedKey.isEmpty()) return report("Encoder nicht bereit")
         val suffix = if (settings.testMode) "?bandwidthtest=true" else ""
         try {
-            adapter.setMaxBitrate(settings.bitrateKbps * 1000 + AUDIO_BITRATE)
             stream.getStreamClient().setReTries(1000)
             resetLink()
             stream.startStream(if (srt) settings.srtUrl else "rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
             live = true
+            // Erst nach dem Start: nur ein laufender Encoder übernimmt die Bitrate
+            adapter = createAdapter().also { it.reset() }
             liveStatus = "verbinde …"
             updateOverlay(recreate = true)
             keepAlive()
@@ -563,6 +584,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     fun stopLive(status: String = "offline") {
+        adapter = null
         if (stream.isStreaming) stream.stopStream()
         if (preview == null) stopDummyPreview()
         resetLink()
@@ -616,15 +638,24 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.post {
             if (!live) return@post
             uploadKbps = bitrate / 1000
+            // RootEncoder meldet auch bei Stillstand jede Sekunde einen Wert (0): zählt nicht als Lebenszeichen
+            if (bitrate <= 0) {
+                changed()
+                return@post
+            }
             lastBitrateAt = SystemClock.elapsedRealtime()
             if (stallWarned && connected) {
                 stallWarned = false
                 stallRetried = false
                 announceSystem("Twitch: Upload läuft wieder", "Verbindung zu Twitch wieder da", tone = false)
             }
-            // Im Pausenbild und beim Zurückschalten regelt die Pausenbild-Logik die Bitrate selbst
-            if (brb == Brb.NONE) adapter.adaptBitrate(bitrate, stream.getStreamClient().hasCongestion())
             changed()
+        }
+    }
+
+    override fun onStreamingStats(report: StreamingStatsReport) {
+        main.post {
+            if (live && connected && brb != Brb.ACTIVE) adapter?.onStreamingStats(report)
         }
     }
 
@@ -976,9 +1007,29 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
                     brbWaitMs = BRB_FIRST_WAIT // Probe bestanden
                 }
             }
-            Brb.ACTIVE -> if (!brbManual && now - brbSince >= brbWaitMs) exitBrb()
-            Brb.RESUMING -> Unit
+            Brb.ACTIVE -> {
+                // Zu viel Rückstand: lieber verwerfen, als ihn später verspätet zu senden
+                if (queuedItems() > QUEUE_DROP_IN_BRB) dropBacklog()
+                // Erst zurückschalten, wenn die Schlange wieder (fast) leer ist
+                if (!brbManual && now - brbSince >= brbWaitMs && queuedItems() < QUEUE_EMPTY_ENOUGH) exitBrb()
+            }
+            // Noch kein neues Kamerabild: trotzdem weiter auf Stau achten
+            Brb.RESUMING -> {
+                congestionSecs = if (congested) congestionSecs + 1 else 0
+                if (settings.brbEnabled && congestionSecs >= 5) {
+                    if (probeUntil != 0L) brbWaitMs = minOf(brbWaitMs * 2, BRB_MAX_WAIT)
+                    enterBrb(manual = false)
+                }
+            }
         }
+    }
+
+    private fun queuedItems(): Int = runCatching { stream.getStreamClient().getItemsInCache() }.getOrDefault(0)
+
+    private fun dropBacklog() {
+        EventLog.add("Rückstand verworfen (${queuedItems()} Pakete)")
+        runCatching { stream.getStreamClient().clearCache() }
+        runCatching { stream.requestKeyframe() }
     }
 
     private fun enterBrb(manual: Boolean) {
@@ -994,6 +1045,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         runCatching { stream.getGlInterface().setForceRender(true, 1) }
         runCatching { stream.setVideoBitrateOnFly(BRB_BITRATE) }
         updateOverlay(recreate = true)
+        if (queuedItems() > QUEUE_DROP_ON_ENTER) dropBacklog()
         if (manual) announceSystem("Pausenbild wird gesendet", "", tone = false)
         else announceSystem("⚠ Netz zu schwach: Pausenbild (1 Bild/s)", "Achtung, Netz zu schwach. Das Pausenbild läuft")
         changed()
@@ -1002,11 +1054,14 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private fun exitBrb() {
         if (brb != Brb.ACTIVE) return
         brb = Brb.RESUMING
+        congestionSecs = 0
         // Bis zum ersten neuen Kamerabild bleibt das Pausenbild stehen
         probeUntil = if (brbManual) 0 else SystemClock.elapsedRealtime() + 20_000
         runCatching { stream.getGlInterface().setForceRender(true, 15) }
-        runCatching { stream.setVideoBitrateOnFly(if (brbManual) settings.bitrateKbps * 1000 else BRB_PROBE_BITRATE) }
+        // Mit der zuletzt geregelten Bitrate weiter, von dort regelt der Regler wieder hoch
+        runCatching { stream.setVideoBitrateOnFly(videoBitrate) }
         video.pause(false)
+        runCatching { stream.requestKeyframe() }
         if (!brbManual) announceSystem("Netz wird geprüft: Kamerabild kommt zurück", "", tone = false)
         brbManual = false
         changed()

@@ -2,7 +2,7 @@ name: Build IRL Cam
 
 on:
   push:
-    branches: [irlcam]
+    branches: [irlcam, 'test/**']
 
 permissions:
   contents: write
@@ -43,11 +43,26 @@ jobs:
 
       # Eigener Tag "irlcam": der Tag "latest" gehört dem Fahrtprofil und bleibt unberührt
       - name: APK als Release veröffentlichen
+        if: github.ref_name == 'irlcam'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete irlcam --cleanup-tag --yes || true
           gh release create irlcam IRLCam.apk --target "$GITHUB_SHA" \
             --title "IRL Cam (Build ${{ github.run_number }})" \
+            --notes "versionCode=${{ github.run_number }} · Commit ${GITHUB_SHA::7}" \
+            --prerelease --latest=false
+
+      # Test-Branches bekommen eine eigene Vorabversion; das Release "irlcam" bleibt unberührt.
+      # test/netz-av -> irlcam-test-netz-av
+      - name: Test-APK veröffentlichen
+        if: startsWith(github.ref_name, 'test/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="irlcam-test-${GITHUB_REF_NAME#test/}"
+          gh release delete "$tag" --cleanup-tag --yes || true
+          gh release create "$tag" IRLCam.apk --target "$GITHUB_SHA" \
+            --title "IRL Cam TEST ${GITHUB_REF_NAME#test/} (Build ${{ github.run_number }})" \
             --notes "versionCode=${{ github.run_number }} · Commit ${GITHUB_SHA::7}" \
             --prerelease --latest=false

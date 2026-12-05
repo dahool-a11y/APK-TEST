@@ -30,12 +30,15 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     @Volatile private var paused = false
     @Volatile private var resync = false
     @Volatile private var awaitFirst = false
+    /** Ausgaben, die vor diesem Zeitpunkt (µs) in den Dekoder gingen, sind veraltet. */
+    @Volatile private var showFromUs = 0L
 
     /** Wird einmal aufgerufen, sobald nach dem Fortsetzen das erste neue Kamerabild ausgegeben wurde. */
     @Volatile var onResumed: (() -> Unit)? = null
 
     /** Pausenbild: Kamerabilder werden nicht mehr dekodiert. Beim Fortsetzen wird auf das nächste Keyframe gewartet. */
     fun pause(on: Boolean) {
+        if (!on) showFromUs = System.nanoTime() / 1000
         paused = on
         queue.clear()
         if (!on) {
@@ -112,6 +115,8 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
         var maxWait = 0L
         var noInput = 0
         var smoothed = -1f
+        // Nur für die A/V-Messung: Eingabezeit im Dekoder -> Soll-Zeitpunkt
+        val dues = LinkedHashMap<Long, Long>()
         while (running) {
             try {
                 if (resync) {
@@ -147,7 +152,10 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                     val index = codec.dequeueInputBuffer(5_000)
                     if (index >= 0) {
                         codec.getInputBuffer(index)!!.apply { clear(); put(frame.data) }
-                        codec.queueInputBuffer(index, 0, frame.data.size, System.nanoTime() / 1000, 0)
+                        val inputUs = System.nanoTime() / 1000
+                        codec.queueInputBuffer(index, 0, frame.data.size, inputUs, 0)
+                        dues[inputUs] = next!!.due
+                        while (dues.size > 60) dues.remove(dues.keys.first())
                         needKeyFrame = false
                         pending = null
                         fed++
@@ -157,9 +165,14 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                 }
                 var out = codec.dequeueOutputBuffer(info, 0)
                 while (out != MediaCodec.INFO_TRY_AGAIN_LATER) {
-                    if (out >= 0) {
+                    if (out >= 0 && info.presentationTimeUs < showFromUs) {
+                        // Rest von vor dem Pausenbild: nicht zeigen
+                        codec.releaseOutputBuffer(out, false)
+                        dues.remove(info.presentationTimeUs)
+                    } else if (out >= 0) {
                         codec.releaseOutputBuffer(out, true)
                         diagnostics.onRender()
+                        dues.remove(info.presentationTimeUs)?.let { diagnostics.onVideoOut(System.nanoTime() - it) }
                         if (awaitFirst && !paused) {
                             awaitFirst = false
                             onResumed?.invoke()

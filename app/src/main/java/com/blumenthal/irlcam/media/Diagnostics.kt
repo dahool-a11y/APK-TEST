@@ -26,8 +26,56 @@ class Diagnostics(private val log: (String) -> Unit = {}) {
     private var dropStart = 0L
     private var lastAudio = 0L
 
+    // A/V-Messung: wie weit Ton und Bild beim Verlassen der Dekoder hinter dem Soll liegen
+    private var audioSum = 0L
+    private var shiftSum = 0L
+    private var audioCount = 0
+    private var inDecoderMax = 0
+    private var videoSum = 0L
+    private var videoCount = 0
+
+    @Synchronized
+    fun onAudioOut(lagNs: Long, shiftNs: Long, inDecoder: Int) {
+        // Ausreißer nach Funklöchern würden den Mittelwert verfälschen
+        if (lagNs < -1_000_000_000L || lagNs > 3_000_000_000L) return
+        audioSum += lagNs
+        shiftSum += shiftNs
+        audioCount++
+        inDecoderMax = maxOf(inDecoderMax, inDecoder)
+    }
+
+    @Synchronized
+    fun onVideoOut(lagNs: Long) {
+        if (lagNs < -1_000_000_000L || lagNs > 3_000_000_000L) return
+        videoSum += lagNs
+        videoCount++
+    }
+
+    /** Mittelwerte seit dem letzten Aufruf, null ohne Daten von Ton und Bild. */
+    @Synchronized
+    fun avReport(): String? {
+        val text = if (audioCount == 0 || videoCount == 0) null else {
+            val audio = audioSum / audioCount / 1_000_000
+            val video = videoSum / videoCount / 1_000_000
+            "AV-Messung: Ton $audio ms nach Soll (davon Wartezeit ${shiftSum / audioCount / 1_000_000} ms), " +
+                "Bild $video ms, Ton minus Bild ${audio - video} ms, im Ton-Dekoder max $inDecoderMax Pakete"
+        }
+        clearAv()
+        return text
+    }
+
+    private fun clearAv() {
+        audioSum = 0
+        shiftSum = 0
+        audioCount = 0
+        inDecoderMax = 0
+        videoSum = 0
+        videoCount = 0
+    }
+
     @Synchronized
     fun reset(now: Long = System.nanoTime()) {
+        clearAv()
         lastArrival = 0
         lastRender = 0
         lastStamp = null
