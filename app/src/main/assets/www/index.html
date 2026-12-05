@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09231d">
+  <meta name="description" content="Offline-Spiel für die Weihnachtsabend-Geschenkvergabe mit zufälligen Geschenken, Spielern und zweisprachigen Quizfragen.">
+  <title>Weihnachtsabend – Das Geschenke-Quiz</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="snow" id="snow"></div>
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar" id="topbar" hidden>
+      <div class="topbar-brand">
+        <span class="brand-star" aria-hidden="true">✦</span>
+        <span class="brand-word">Weihnachtsabend</span>
+      </div>
+      <div class="topbar-stats" aria-label="Spielstand">
+        <span class="stat"><b id="statGifts">0</b><span>Geschenke</span></span>
+        <span class="stat-sep" aria-hidden="true"></span>
+        <span class="stat"><b id="statPlayers">0</b><span>Spieler</span></span>
+      </div>
+      <button class="sound-button" id="btnSound" type="button" aria-label="Ton ausschalten" aria-pressed="true" title="Ton an/aus">
+        <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 8.2a5 5 0 0 1 0 7.6M19 5.6a8.5 8.5 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+      <button class="restart-button" id="btnRestart" type="button" aria-label="Spiel neu starten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Neu</span>
+      </button>
+    </header>
+
+    <main class="stage" id="stage">
+
+      <!-- ================= SETUP ================= -->
+      <section class="view view-setup is-active" id="viewSetup" aria-labelledby="setupTitle">
+        <div class="setup-inner">
+          <header class="setup-head">
+            <div class="ornament" aria-hidden="true">
+              <span></span><i>✦</i><span></span>
+            </div>
+            <p class="eyebrow">Ein Spiel für den Heiligen Abend</p>
+            <h1 id="setupTitle">Weihnachts<span>abend</span></h1>
+          </header>
+
+          <div class="setup-grid">
+            <section class="panel" aria-labelledby="playersHeading">
+              <div class="panel-head">
+                <h2 id="playersHeading">Wer spielt mit?</h2>
+                <span class="count-badge" id="playerCount">0</span>
+              </div>
+
+              <form class="name-form" id="addForm" novalidate>
+                <label class="sr-only" for="nameInput">Spielername</label>
+                <input id="nameInput" name="name" type="text" inputmode="text" autocomplete="off"
+                       maxlength="48" placeholder="Name eingeben" aria-describedby="formError">
+                <button class="btn btn-add" id="btnAdd" type="submit">Hinzufügen</button>
+              </form>
+              <p class="form-error" id="formError" role="alert" hidden></p>
+              <div class="form-meta">
+                <button class="cancel-edit" id="btnCancelEdit" type="button" hidden>Bearbeitung abbrechen</button>
+              </div>
+
+              <div class="player-list-wrap">
+                <ul class="player-list" id="playerList" aria-live="polite"></ul>
+                <div class="empty-state" id="emptyPlayers">
+                  <span class="empty-star" aria-hidden="true">✧</span>
+                  <p>Noch niemand dabei.</p>
+                </div>
+              </div>
+            </section>
+
+            <aside class="gift-preview" aria-labelledby="giftPreviewHeading">
+              <p class="preview-kicker" id="giftPreviewHeading">Daraus werden</p>
+              <div class="gift-count">
+                <span id="giftCount">0</span>
+                <small>Geschenke</small>
+              </div>
+              <button class="btn btn-primary btn-start" id="btnStart" type="button" disabled>
+                <span>Spiel starten</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= GIFT ================= -->
+      <section class="view view-gift" id="viewGift" aria-labelledby="giftScreenTitle" hidden>
+        <div class="gift-stage">
+          <p class="kicker">Die nächste Auslosung</p>
+          <h2 class="screen-label" id="giftScreenTitle">Geschenk</h2>
+          <div class="gift-number" id="giftNumber" aria-live="polite">–</div>
+          <p class="gift-of">von <span id="giftTotal">0</span> Geschenken</p>
+          <button class="btn btn-gold btn-wide" id="btnDrawPlayer" type="button">
+            <span>Spieler ziehen</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= PLAYER ================= -->
+      <section class="view view-player" id="viewPlayer" aria-labelledby="playerScreenTitle" hidden>
+        <div class="player-stage">
+          <p class="kicker">Für Geschenk <b class="inline-gift" id="playerGift">–</b></p>
+          <h2 class="screen-label" id="playerScreenTitle">Ausgelost wird</h2>
+          <div class="player-name" id="playerName" aria-live="polite">–</div>
+          <button class="btn btn-gold btn-wide" id="btnShowQuestion" type="button">
+            <span>Frage anzeigen</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= QUESTION ================= -->
+      <section class="view view-question" id="viewQuestion" aria-labelledby="questionScreenTitle" hidden>
+        <div class="question-top">
+          <span class="question-chip">Geschenk <b id="qGift">–</b></span>
+          <span class="question-chip question-chip-name" id="qPlayer">–</span>
+        </div>
+        <div class="question-scroll" id="questionScroll">
+          <div class="question-card">
+            <h2 class="sr-only" id="questionScreenTitle">Quizfrage</h2>
+            <span class="lang-tag lang-primary">Latviešu</span>
+            <p class="question-lv" id="questionLv"></p>
+            <div class="question-rule" aria-hidden="true"></div>
+            <span class="lang-tag">English</span>
+            <p class="question-en" id="questionEn"></p>
+            <div class="answer-panel" id="answerPanel" hidden>
+              <span class="lang-tag lang-answer">Atbilde · Antwort</span>
+              <p class="answer-lv" id="answerLv"></p>
+              <p class="answer-en" id="answerEn"></p>
+            </div>
+          </div>
+        </div>
+        <button class="answer-toggle" id="btnRevealAnswer" type="button" aria-expanded="false" aria-controls="answerPanel">
+          <span class="answer-toggle-icon" aria-hidden="true">?</span>
+          <span id="answerToggleLabel">Atbildi · Antwort zeigen</span>
+        </button>
+        <div class="answer-actions">
+          <button class="answer-btn answer-correct" id="btnCorrect" type="button" aria-label="Pareizi – Correct">
+            <span>Pareizi</span>
+            <small>Correct</small>
+          </button>
+          <button class="answer-btn answer-wrong" id="btnWrong" type="button" aria-label="Nepareizi – Wrong">
+            <span>Nepareizi</span>
+            <small>Wrong</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= CORRECT ================= -->
+      <section class="view view-correct" id="viewCorrect" aria-labelledby="correctTitle" hidden>
+        <div class="confetti" id="confetti" aria-hidden="true"></div>
+        <div class="verdict-stamp stamp-correct" aria-hidden="true">PAREIZI!</div>
+        <div class="celebration">
+          <div class="celebration-icon trophy" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <path d="M39 18h42v25c0 16-9.4 28-21 28S39 59 39 43V18Z" fill="url(#trophyGold)" stroke="#ffe7a6" stroke-width="3"/>
+              <path d="M39 25H23v8c0 13 8 20 20 20M81 25h16v8c0 13-8 20-20 20" fill="none" stroke="#ffe7a6" stroke-width="4" stroke-linecap="round"/>
+              <path d="M60 71v17M43 97h34M49 88h22v9H49z" fill="none" stroke="#ffe7a6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="m60 31 2.4 7.4 7.8.1-6.2 4.6 2.3 7.4-6.3-4.5-6.3 4.5L56 43l-6.2-4.5 7.8-.1L60 31Z" fill="#0c2c24"/>
+              <defs><linearGradient id="trophyGold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe6a0"/><stop offset="1" stop-color="#d5a13e"/></linearGradient></defs>
+            </svg>
+          </div>
+          <p class="kicker gold">Correct · Pareizi</p>
+          <h2 id="correctTitle">Richtig!</h2>
+          <p class="winner-name" id="winnerName">–</p>
+          <p class="winner-copy">bekommt <b id="winnerGift">Geschenk Nr. –</b>.</p>
+          <button class="btn btn-gold btn-wide" id="btnNextGift" type="button">
+            <span id="btnNextGiftLabel">Nächstes Geschenk</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= WRONG ================= -->
+      <section class="view view-wrong" id="viewWrong" aria-labelledby="wrongTitle" hidden>
+        <div class="verdict-stamp stamp-wrong" aria-hidden="true">NEPAREIZI!</div>
+        <div class="celebration">
+          <div class="celebration-icon sad-face" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="43" fill="none" stroke="#ffd9c7" stroke-width="4"/>
+              <path d="M43 49c3-4 8-4 11 0M66 49c3-4 8-4 11 0" fill="none" stroke="#ffd9c7" stroke-width="4" stroke-linecap="round"/>
+              <path d="M43 78c9-10 25-10 34 0" fill="none" stroke="#ffd9c7" stroke-width="4" stroke-linecap="round"/>
+              <path d="M94 22c-2 7-8 12-15 12 2-7 8-12 15-12Z" fill="#ffd9c7" opacity=".8"/>
+            </svg>
+          </div>
+          <p class="kicker coral">Wrong · Nepareizi</p>
+          <h2 id="wrongTitle">Oops!</h2>
+          <p class="winner-name" id="loserName">–</p>
+          <p class="winner-copy"><b id="loserGift">Geschenk Nr. –</b> bleibt offen.</p>
+          <button class="btn btn-rose btn-wide" id="btnNextPlayer" type="button">
+            <span>Nächster Spieler</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= EXHAUSTED ================= -->
+      <section class="view view-message" id="viewExhausted" aria-labelledby="exhaustedTitle" hidden>
+        <div class="message-card">
+          <div class="message-icon" aria-hidden="true">✧</div>
+          <p class="kicker coral">Fragenpool aufgebraucht</p>
+          <h2 id="exhaustedTitle">Keine neue Frage mehr.</h2>
+          <div class="message-stats">
+            <span><b id="exhaustedTotal">100</b> Fragen verwendet</span>
+            <span><b id="exhaustedGifts">0</b> Geschenke offen</span>
+            <span><b id="exhaustedPlayers">0</b> Spieler aktiv</span>
+          </div>
+          <div class="message-actions">
+            <button class="btn btn-primary" id="btnEndGame" type="button">Spiel beenden</button>
+            <button class="btn btn-quiet" id="btnRestartExhausted" type="button">Neu starten</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FINISHED ================= -->
+      <section class="view view-message" id="viewFinished" aria-labelledby="finishedTitle" hidden>
+        <div class="message-card finished-card">
+          <div class="message-icon" aria-hidden="true">✦</div>
+          <p class="kicker gold">Weihnachtsabend</p>
+          <h2 id="finishedTitle">Alle Geschenke sind verteilt.</h2>
+          <p id="finishedSubline">Frohe Weihnachten!</p>
+          <ol class="winner-list" id="winnerList"></ol>
+          <button class="btn btn-gold btn-wide" id="btnNewGame" type="button">
+            <span>Neues Spiel</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="dialog-card">
+      <div class="dialog-icon" aria-hidden="true">↻</div>
+      <h2 id="confirmTitle">Neu starten?</h2>
+      <p id="confirmText">Der laufende Spielstand wird gelöscht.</p>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" id="btnCancelRestart" type="button">Weiterspielen</button>
+        <button class="btn btn-rose" id="btnConfirmRestart" type="button">Neu starten</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="screen-flash" id="screenFlash" aria-hidden="true"></div>
+
+  <script src="js/questions.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/sounds.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

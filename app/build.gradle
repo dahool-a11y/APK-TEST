@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.blumenthalmedia.weihnachtsabend'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.blumenthalmedia.weihnachtsabend'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        shared {
+            storeFile file('../keystore/shared-debug.keystore')
+            storePassword 'balltest123'
+            keyAlias 'balltest'
+            keyPassword 'balltest123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+        debug {
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
