@@ -997,7 +997,12 @@ input:focus-visible {
 
 .gift-number.is-landed .slot-item,
 .player-name.is-landed .slot-item {
-  opacity: .2;
+  opacity: 0;
+}
+
+.gift-number.is-landed .slot-item.is-final,
+.player-name.is-landed .slot-item.is-final {
+  opacity: 1;
 }
 
 .gift-number.is-landed .slot-item.is-final,
