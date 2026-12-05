@@ -5,9 +5,11 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -21,7 +23,9 @@ import java.io.InputStream;
  * Die Web-Dateien werden als Assets mitgeliefert und über eine lokale
  * https-Adresse ausgeliefert. Das sorgt für einen sicheren WebView-Kontext
  * (localStorage funktioniert zuverlässig) und verhindert jede Netzwerkanfrage.
- * Die App besitzt bewusst keine INTERNET-Berechtigung.
+ * Für die Fernseher-Übertragung läuft optional ein kleiner HTTP-Server im
+ * lokalen WLAN (nur solange die Übertragung aktiv ist); die App selbst lädt
+ * nichts aus dem Internet.
  */
 public class MainActivity extends Activity {
 
@@ -30,6 +34,7 @@ public class MainActivity extends Activity {
     private static final String ASSET_PREFIX = "/assets/";
 
     private WebView webView;
+    private TvServer tvServer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,8 +91,61 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.addJavascriptInterface(new TvBridge(), "AndroidTV");
         webView.loadUrl(APP_URL);
         setContentView(webView);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tvServer != null) tvServer.stop();
+        super.onDestroy();
+    }
+
+    private void keepScreenOn(final boolean on) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+    }
+
+    /** Brücke zur Web-App: startet/stoppt die Fernseher-Übertragung. */
+    private final class TvBridge {
+        @JavascriptInterface
+        public synchronized String start() {
+            try {
+                if (tvServer == null) tvServer = new TvServer(getAssets());
+                String url = tvServer.start();
+                keepScreenOn(true);
+                return url;
+            } catch (Exception error) {
+                return "ERR";
+            }
+        }
+
+        @JavascriptInterface
+        public synchronized void stop() {
+            if (tvServer != null) tvServer.stop();
+            keepScreenOn(false);
+        }
+
+        @JavascriptInterface
+        public String status() {
+            return tvServer == null ? "" : tvServer.status();
+        }
+
+        @JavascriptInterface
+        public int clients() {
+            return tvServer == null ? 0 : tvServer.clientCount();
+        }
+
+        @JavascriptInterface
+        public void push(String json) {
+            if (tvServer != null) tvServer.push(json);
+        }
     }
 
     private static WebResourceResponse notFound() {

@@ -30,6 +30,9 @@
         <span class="stat-sep" aria-hidden="true"></span>
         <span class="stat"><b id="statPlayers">0</b><span>Spieler</span></span>
       </div>
+      <button class="sound-button tv-button" id="btnTv" type="button" aria-label="Auf den Fernseher übertragen" title="Auf TV übertragen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 17v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
       <button class="sound-button" id="btnSound" type="button" aria-label="Ton ausschalten" aria-pressed="true" title="Ton an/aus">
         <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 8.2a5 5 0 0 1 0 7.6M19 5.6a8.5 8.5 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -51,6 +54,11 @@
             </div>
             <p class="eyebrow">Ein Spiel für den Heiligen Abend</p>
             <h1 id="setupTitle">Weihnachts<span>abend</span></h1>
+            <p class="tv-only tv-wait">Gleich geht's los …</p>
+            <button class="btn btn-quiet tv-open" id="btnTvSetup" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 17v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span>Auf TV übertragen</span>
+            </button>
           </header>
 
           <div class="setup-grid">
@@ -254,6 +262,30 @@
       </div>
     </div>
   </dialog>
+
+  <dialog class="confirm-dialog" id="tvDialog" aria-labelledby="tvTitle">
+    <div class="dialog-card">
+      <div class="dialog-icon" aria-hidden="true">📺</div>
+      <h2 id="tvTitle">Auf den Fernseher</h2>
+      <p id="tvText">Handy und Fernseher müssen im selben WLAN sein.</p>
+      <p class="tv-url" id="tvUrl" hidden></p>
+      <p class="tv-clients" id="tvClients" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" id="btnTvClose" type="button">Schließen</button>
+        <button class="btn btn-gold" id="btnTvToggle" type="button">Übertragung starten</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="tv-start tv-only" id="tvStart" hidden>
+    <div class="tv-start-card">
+      <p class="eyebrow">Weihnachtsabend</p>
+      <h2>Bereit für den Fernseher</h2>
+      <p>Mit OK bzw. Enter starten – damit ist auch der Ton aktiv.</p>
+      <button class="btn btn-gold tv-keep" id="btnTvStart" type="button">OK – los geht's</button>
+    </div>
+  </div>
+  <div class="tv-status tv-only" id="tvStatus" aria-hidden="true">Verbinde mit dem Handy …</div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="screen-flash" id="screenFlash" aria-hidden="true"></div>

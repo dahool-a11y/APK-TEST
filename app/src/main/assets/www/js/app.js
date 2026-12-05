@@ -12,6 +12,12 @@
   const AUTO_LOSS_MS = 2300;
   const ACTION_LOCK_MS = 320;
   const NO_ANIM = new URLSearchParams(window.location.search).has("noanim");
+  // ?tv=1: Anzeige-Modus für den Fernseher (spiegelt den Spielstand vom Handy).
+  const TV_MODE = new URLSearchParams(window.location.search).has("tv");
+  const Bridge = !TV_MODE && window.AndroidTV ? window.AndroidTV : null;
+  let lastRemote = "";
+  let tvPoll = null;
+  let tvStatusTimer = null;
   const reduceMotion = window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : { matches: false };
@@ -52,7 +58,9 @@
       "exhaustedTotal", "exhaustedGifts", "exhaustedPlayers", "btnEndGame", "btnRestartExhausted",
       "finishedTitle", "finishedSubline", "winnerList", "btnNewGame",
       "confirmDialog", "confirmTitle", "confirmText", "btnCancelRestart", "btnConfirmRestart",
-      "toast", "snow", "screenFlash"
+      "toast", "snow", "screenFlash",
+      "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
+      "btnTvClose", "btnTvToggle", "tvStart", "btnTvStart", "tvStatus"
     ].forEach(function (id) {
       el[id] = byId(id);
     });
@@ -95,7 +103,7 @@
   }
 
   function saveGame() {
-    if (game) writeJson(GAME_KEY, game);
+    if (game && !TV_MODE) writeJson(GAME_KEY, game);
   }
 
   function nextDraftId() {
@@ -149,13 +157,24 @@
       try { target.focus({ preventScroll: true }); } catch (error) { target.focus(); }
       target.scrollTop = 0;
     }
+    pushTv();
+  }
+
+  function bumpStat(node, value) {
+    if (node.textContent === value) return;
+    const had = node.textContent !== "" && node.textContent !== "0";
+    node.textContent = value;
+    if (!had || animationsOff()) return;
+    node.classList.remove("bump");
+    void node.offsetWidth;
+    node.classList.add("bump");
   }
 
   function updateStats() {
     if (!game) return;
     const stats = Game.getStats(game);
-    el.statGifts.textContent = String(stats.openGifts);
-    el.statPlayers.textContent = String(stats.activePlayers);
+    bumpStat(el.statGifts, String(stats.openGifts));
+    bumpStat(el.statPlayers, String(stats.activePlayers));
   }
 
   function renderSetup() {
@@ -385,6 +404,23 @@
       fragment.appendChild(flake);
     }
     el.snow.replaceChildren(fragment);
+
+    const ambient = el.snow.parentNode;
+    if (ambient && !ambient.querySelector(".sparkles")) {
+      const sparkles = document.createElement("div");
+      sparkles.className = "sparkles";
+      for (let i = 0; i < 16; i += 1) {
+        const star = document.createElement("i");
+        star.textContent = i % 3 === 0 ? "✦" : "✧";
+        star.style.setProperty("--x", (Math.random() * 96).toFixed(1) + "%");
+        star.style.setProperty("--y", (Math.random() * 92).toFixed(1) + "%");
+        star.style.setProperty("--s", (9 + Math.random() * 15).toFixed(0) + "px");
+        star.style.setProperty("--d", (3 + Math.random() * 4).toFixed(1) + "s");
+        star.style.setProperty("--delay", (-Math.random() * 6).toFixed(1) + "s");
+        sparkles.appendChild(star);
+      }
+      ambient.appendChild(sparkles);
+    }
   }
 
   function buildConfetti() {
@@ -408,6 +444,38 @@
       piece.style.setProperty("--delay", (Math.random() * 0.35).toFixed(2) + "s");
       piece.style.setProperty("--color", colors[Math.floor(Math.random() * colors.length)]);
       fragment.appendChild(piece);
+    }
+    // Feuerwerk-Salven
+    const burstColors = ["#ffe3a3", "#ff8f9c", "#7fe0b6", "#fff7e8", "#9cc8ff"];
+    for (let b = 0; b < 5; b += 1) {
+      const firework = document.createElement("div");
+      firework.className = "firework";
+      firework.style.setProperty("--x", (12 + Math.random() * 76).toFixed(0) + "%");
+      firework.style.setProperty("--y", (10 + Math.random() * 38).toFixed(0) + "%");
+      const color = burstColors[Math.floor(Math.random() * burstColors.length)];
+      const baseDelay = b * 0.28;
+      for (let p = 0; p < 18; p += 1) {
+        const angle = (p / 18) * Math.PI * 2;
+        const dist = 60 + Math.random() * 60;
+        const spark = document.createElement("b");
+        spark.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(0) + "px");
+        spark.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(0) + "px");
+        spark.style.setProperty("--c", color);
+        spark.style.setProperty("--delay", baseDelay.toFixed(2) + "s");
+        firework.appendChild(spark);
+      }
+      fragment.appendChild(firework);
+    }
+    // aufsteigende Geschenke
+    for (let g = 0; g < 7; g += 1) {
+      const gift = document.createElement("span");
+      gift.className = "gift-rise";
+      gift.textContent = g % 2 ? "🎁" : "🎄";
+      gift.style.setProperty("--x", (4 + Math.random() * 90).toFixed(0) + "%");
+      gift.style.setProperty("--s", (28 + Math.random() * 26).toFixed(0) + "px");
+      gift.style.setProperty("--d", (2.6 + Math.random() * 1.4).toFixed(2) + "s");
+      gift.style.setProperty("--delay", (Math.random() * 0.9).toFixed(2) + "s");
+      fragment.appendChild(gift);
     }
     el.confetti.replaceChildren(fragment);
   }
@@ -456,6 +524,9 @@
     if (clean.length === 0) clean.push(finalText);
 
     const sequence = [];
+    // Vorlauf links, damit zu Beginn keine Lücke neben dem ersten Wert klafft.
+    const lead = clean.slice(-3);
+    lead.forEach(function (value) { sequence.push(value); });
     for (let cycle = 0; cycle < cycles; cycle += 1) {
       for (let index = 0; index < clean.length; index += 1) {
         sequence.push(clean[index]);
@@ -463,9 +534,10 @@
     }
     const finalIndex = sequence.length;
     sequence.push(finalText);
-    // Zwei Nachlaufwerte, damit unter dem Treffer keine Lücke entsteht.
-    sequence.push(clean[0]);
-    sequence.push(clean[clean.length > 1 ? 1 : 0]);
+    // Nachlaufwerte, damit rechts neben dem Treffer keine Lücke entsteht.
+    for (let extra = 0; extra < 3; extra += 1) {
+      sequence.push(clean[extra % clean.length]);
+    }
 
     element.replaceChildren();
     const windowEl = document.createElement("span");
@@ -488,12 +560,13 @@
       reel: reel,
       windowEl: windowEl,
       finalItem: reel.children[finalIndex],
+      firstItem: reel.children[lead.length],
       finalIndex: finalIndex
     };
   }
 
   /**
-   * Echte Lostrommel: Alle möglichen Werte laufen als senkrechte Liste durch
+   * Echte Lostrommel: Alle möglichen Werte laufen als waagerechte Reihe durch
    * das Sichtfeld und bleiben erst am ausgewählten Wert stehen. Die Auswahl
    * selbst hat die Engine längst getroffen – hier wird nur die Anzeige
    * inszeniert. Bei reduzierter Bewegung oder ?noanim=1 erscheint das Ergebnis
@@ -510,7 +583,7 @@
       return Promise.resolve(true);
     }
 
-    const cycles = values.length > 1 ? 5 : 3;
+    const cycles = values.length > 1 ? Math.max(3, Math.ceil(36 / values.length)) : 3;
     const parts = buildSlotReel(element, values, finalText, cycles);
     element.classList.add("is-rolling");
 
@@ -547,20 +620,25 @@
         run.tickTimer = window.setInterval(function () { Sounds.tick(); }, 115);
       }
 
-      const itemHeight = parts.finalItem.getBoundingClientRect().height || 1;
-      const windowHeight = parts.windowEl.getBoundingClientRect().height || itemHeight * 3;
-      const target = (windowHeight - itemHeight) / 2 - parts.finalIndex * itemHeight;
-      const duration = 2300;
+      const windowWidth = parts.windowEl.getBoundingClientRect().width || 1;
+      const finalItem = parts.finalItem;
+      const firstItem = parts.firstItem;
+      const centerOf = function (item) {
+        return item.offsetLeft + item.offsetWidth / 2;
+      };
+      const startX = windowWidth / 2 - centerOf(firstItem);
+      const target = windowWidth / 2 - centerOf(finalItem);
+      const duration = 3400;
 
       if (typeof parts.reel.animate === "function") {
         const animation = parts.reel.animate(
           [
-            { transform: "translateY(0px)" },
-            { transform: "translateY(" + target + "px)" }
+            { transform: "translateX(" + startX + "px)" },
+            { transform: "translateX(" + target + "px)" }
           ],
           {
             duration: duration,
-            easing: "cubic-bezier(.1,.64,.13,1)",
+            easing: "cubic-bezier(.08,.6,.12,1)",
             fill: "forwards"
           }
         );
@@ -568,10 +646,11 @@
         animation.onfinish = settle;
         animation.oncancel = function () { finish(false); };
       } else {
-        parts.reel.style.transition =
-          "transform " + duration + "ms cubic-bezier(.1,.64,.13,1)";
+        parts.reel.style.transform = "translateX(" + startX + "px)";
         void parts.reel.offsetWidth;
-        parts.reel.style.transform = "translateY(" + target + "px)";
+        parts.reel.style.transition =
+          "transform " + duration + "ms cubic-bezier(.08,.6,.12,1)";
+        parts.reel.style.transform = "translateX(" + target + "px)";
         window.setTimeout(settle, duration + 20);
       }
     });
@@ -657,6 +736,7 @@
         el.answerPanel.scrollIntoView();
       }
     }
+    pushTv();
   }
 
   function syncSoundButton() {
@@ -685,7 +765,9 @@
 
   function scheduleAuto(callback, delay) {
     clearAutoTimer();
+    if (TV_MODE) return;
     if (el.confirmDialog && el.confirmDialog.open) return;
+    if (el.tvDialog && el.tvDialog.open) return;
     autoTimer = window.setTimeout(function () {
       autoTimer = null;
       if (!actionLocked) callback();
@@ -949,7 +1031,7 @@
   /* ---------------- Toast ---------------- */
 
   function showToast(message) {
-    if (!el.toast) return;
+    if (!el.toast || TV_MODE) return;
     if (toastTimer) window.clearTimeout(toastTimer);
     el.toast.textContent = message;
     el.toast.hidden = false;
@@ -1016,7 +1098,7 @@
     });
 
     window.addEventListener("beforeunload", function (event) {
-      if (game && game.step !== "finished") {
+      if (!TV_MODE && game && game.step !== "finished") {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -1046,11 +1128,166 @@
     if (!("serviceWorker" in navigator)) return;
     if (location.protocol !== "http:" && location.protocol !== "https:") return;
     if (location.hostname === "appassets.androidplatform.net") return;
+    if (TV_MODE) return;
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js").catch(function () {
         /* Die App funktioniert auch ohne Service Worker vollständig offline. */
       });
     });
+  }
+
+  /* ---------------- Fernseher: Sender (Handy) ---------------- */
+
+  function pushTv() {
+    if (!Bridge) return;
+    try {
+      const answerOpen = !!(game && game.step === "question" &&
+        el.answerPanel && !el.answerPanel.hidden);
+      Bridge.push(JSON.stringify({ game: game, answerOpen: answerOpen }));
+    } catch (error) { /* Übertragung ist optional */ }
+  }
+
+  function tvRunning() {
+    try { return Bridge ? String(Bridge.status() || "") : ""; } catch (error) { return ""; }
+  }
+
+  function refreshTvDialog() {
+    if (!Bridge) return;
+    const url = tvRunning();
+    const running = url !== "";
+    el.tvUrl.hidden = !running;
+    el.tvClients.hidden = !running;
+    if (running) {
+      el.tvUrl.textContent = url;
+      let count = 0;
+      try { count = Number(Bridge.clients()) || 0; } catch (error) { count = 0; }
+      el.tvClients.textContent = count > 0
+        ? "✓ " + count + (count === 1 ? " Fernseher verbunden" : " Fernseher verbunden")
+        : "Noch kein Fernseher verbunden …";
+      el.tvText.textContent = "Öffne diese Adresse im Browser deines Fernsehers (gleiches WLAN).";
+    }
+    el.btnTvToggle.textContent = running ? "Übertragung beenden" : "Übertragung starten";
+    el.btnTvToggle.classList.toggle("btn-rose", running);
+    el.btnTvToggle.classList.toggle("btn-gold", !running);
+    [el.btnTv].forEach(function (button) {
+      if (button) button.classList.toggle("is-live", running);
+    });
+  }
+
+  function openTvDialog() {
+    if (!Bridge || !el.tvDialog) return;
+    clearAutoTimer();
+    refreshTvDialog();
+    if (typeof el.tvDialog.showModal === "function") el.tvDialog.showModal();
+    else el.tvDialog.setAttribute("open", "");
+    if (tvPoll) window.clearInterval(tvPoll);
+    tvPoll = window.setInterval(refreshTvDialog, 1500);
+  }
+
+  function closeTvDialog() {
+    if (el.tvDialog.open) el.tvDialog.close();
+  }
+
+  function toggleTv() {
+    if (!Bridge) return;
+    if (tvRunning() !== "") {
+      try { Bridge.stop(); } catch (error) { /* ignorieren */ }
+      el.tvText.textContent = "Handy und Fernseher müssen im selben WLAN sein.";
+    } else {
+      let result = "";
+      try { result = String(Bridge.start() || ""); } catch (error) { result = "ERR"; }
+      if (result.indexOf("ERR") === 0 || result === "") {
+        el.tvText.textContent = "Kein WLAN gefunden. Bitte das Handy mit dem WLAN verbinden und erneut versuchen.";
+      } else {
+        pushTv();
+      }
+    }
+    refreshTvDialog();
+  }
+
+  /* ---------------- Fernseher: Empfänger (?tv=1) ---------------- */
+
+  function setTvStatus(text, fade) {
+    if (!el.tvStatus) return;
+    el.tvStatus.textContent = text;
+    if (tvStatusTimer) window.clearTimeout(tvStatusTimer);
+    if (fade) {
+      tvStatusTimer = window.setTimeout(function () {
+        el.tvStatus.textContent = "";
+      }, 4000);
+    }
+  }
+
+  function fitTv() {
+    const zoom = Math.max(1, Math.min(3, window.innerHeight / 720));
+    document.documentElement.style.setProperty("--tvz", zoom.toFixed(3));
+  }
+
+  function setRemoteAnswer(open) {
+    if (!el.answerPanel || !game || game.step !== "question") return;
+    const wasOpen = !el.answerPanel.hidden;
+    el.answerPanel.hidden = !open;
+    if (open && !wasOpen) {
+      if (Sounds) Sounds.reveal();
+      try {
+        el.answerPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      } catch (error) { el.answerPanel.scrollIntoView(); }
+    }
+  }
+
+  function applyRemote(message) {
+    const raw = JSON.stringify(message);
+    if (raw === lastRemote) return;
+    lastRemote = raw;
+    const restored = message && message.game
+      ? Game.validateState(message.game, QUESTIONS)
+      : null;
+    game = restored;
+    if (!game) {
+      cancelSlot(el.giftNumber);
+      cancelSlot(el.playerName);
+      revealKeys.gift = null;
+      revealKeys.player = null;
+      showSetup();
+      return;
+    }
+    renderGame();
+    setRemoteAnswer(!!message.answerOpen);
+  }
+
+  function connectTv() {
+    if (typeof window.EventSource !== "function") {
+      setTvStatus("Dieser Browser unterstützt die Übertragung nicht.", false);
+      return;
+    }
+    const source = new EventSource("/events");
+    source.onopen = function () { setTvStatus("Verbunden mit dem Handy", true); };
+    source.onmessage = function (event) {
+      try {
+        applyRemote(JSON.parse(event.data));
+        setTvStatus("Verbunden mit dem Handy", true);
+      } catch (error) { /* ungültige Nachricht ignorieren */ }
+    };
+    source.onerror = function () {
+      setTvStatus("Verbindung unterbrochen – versuche es erneut …", false);
+    };
+  }
+
+  function startTvMode() {
+    document.documentElement.classList.add("tv-mode");
+    fitTv();
+    window.addEventListener("resize", fitTv);
+    el.tvStart.hidden = false;
+    el.btnTvStart.addEventListener("click", function () {
+      if (Sounds) {
+        Sounds.unlock();
+        Sounds.reveal();
+      }
+      el.tvStart.hidden = true;
+    });
+    try { el.btnTvStart.focus(); } catch (error) { /* ignorieren */ }
+    showSetup();
+    connectTv();
   }
 
   function init() {
@@ -1061,6 +1298,29 @@
     syncSoundButton();
     buildSnow();
     registerServiceWorker();
+
+    if (TV_MODE) {
+      game = null;
+      startTvMode();
+      return;
+    }
+
+    if (Bridge) {
+      el.btnTv.hidden = false;
+      el.btnTvSetup.hidden = false;
+      el.btnTv.addEventListener("click", openTvDialog);
+      el.btnTvSetup.addEventListener("click", openTvDialog);
+      el.btnTvClose.addEventListener("click", closeTvDialog);
+      el.btnTvToggle.addEventListener("click", toggleTv);
+      el.tvDialog.addEventListener("close", function () {
+        if (tvPoll) {
+          window.clearInterval(tvPoll);
+          tvPoll = null;
+        }
+        resumeAutoForStep();
+      });
+      refreshTvDialog();
+    }
 
     if (game) {
       renderGame();
