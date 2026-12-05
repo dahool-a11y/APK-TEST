@@ -3,7 +3,6 @@ name: Build Weihnachtsabend APK
 on:
   push:
     branches: [weihnachtsabend]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -19,8 +18,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v4
 
