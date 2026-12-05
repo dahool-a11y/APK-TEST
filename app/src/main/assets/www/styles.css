@@ -233,7 +233,7 @@ input:focus-visible {
   gap: 12px;
   min-height: 54px;
   padding:
-    calc(7px + env(safe-area-inset-top))
+    calc(17px + env(safe-area-inset-top))
     max(clamp(14px, 4vw, 28px), env(safe-area-inset-right))
     7px
     max(clamp(14px, 4vw, 28px), env(safe-area-inset-left));
@@ -1662,7 +1662,11 @@ input:focus-visible {
 
 @media (max-width: 760px) {
   .setup-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-grid > * {
+    min-width: 0;
   }
 
   .setup-inner {

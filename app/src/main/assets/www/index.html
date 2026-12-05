@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="fx.css">
 </head>
 <body>
   <div class="ambient" aria-hidden="true">
@@ -17,7 +18,16 @@
     <div class="glow glow-a"></div>
     <div class="glow glow-b"></div>
     <div class="grain"></div>
+    <img class="fx-deco fx-side fx-tree" src="assets/img/tree.png" alt="">
+    <img class="fx-deco fx-side fx-snowman" src="assets/img/snowman.png" alt="">
+    <img class="fx-deco fx-side fx-cane-a" src="assets/img/candycane.png" alt="">
+    <img class="fx-deco fx-side fx-cane-b" src="assets/img/candycane.png" alt="">
+    <img class="fx-deco fx-pine fx-pine-l" src="assets/img/pine.png" alt="">
+    <img class="fx-deco fx-pine fx-pine-r" src="assets/img/pine.png" alt="">
+    <div class="drift" id="drift"><i class="drift-back"></i><i class="drift-front"></i></div>
   </div>
+  <div class="garland" id="garland" aria-hidden="true"></div>
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
 
   <div class="app-shell">
     <header class="topbar" id="topbar" hidden>
@@ -49,6 +59,7 @@
       <section class="view view-setup is-active" id="viewSetup" aria-labelledby="setupTitle">
         <div class="setup-inner">
           <header class="setup-head">
+            <img class="holly" src="assets/img/holly.png" alt="">
             <div class="ornament" aria-hidden="true">
               <span></span><i>✦</i><span></span>
             </div>
@@ -296,6 +307,7 @@
   <script src="js/questions.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/sounds.js"></script>
+  <script src="js/fx.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

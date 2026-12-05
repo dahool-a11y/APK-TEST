@@ -156,6 +156,7 @@
       try { target.focus({ preventScroll: true }); } catch (error) { target.focus(); }
       target.scrollTop = 0;
     }
+    if (window.FX && target) window.FX.onView(target.id, game);
     pushTv();
   }
 
@@ -463,14 +464,16 @@
       }
       fragment.appendChild(firework);
     }
-    // aufsteigende Geschenke
-    for (let g = 0; g < 5; g += 1) {
-      const gift = document.createElement("span");
-      gift.className = "gift-rise";
-      gift.textContent = g % 2 ? "🎁" : "🎄";
-      gift.style.setProperty("--x", (4 + Math.random() * 90).toFixed(0) + "%");
-      gift.style.setProperty("--s", (28 + Math.random() * 26).toFixed(0) + "px");
-      gift.style.setProperty("--d", (2.6 + Math.random() * 1.4).toFixed(2) + "s");
+    // aufsteigende Geschenke und Kugeln (PNG)
+    const sprites = ["gift-red", "gift-green", "gift-gold", "gift-blue", "bauble-red", "bauble-gold"];
+    for (let g = 0; g < 6; g += 1) {
+      const gift = document.createElement("img");
+      gift.className = "gift-rise-img";
+      gift.src = "assets/img/" + sprites[g % sprites.length] + ".png";
+      gift.alt = "";
+      gift.style.setProperty("--x", (4 + Math.random() * 86).toFixed(0) + "%");
+      gift.style.setProperty("--s", (46 + Math.random() * 38).toFixed(0) + "px");
+      gift.style.setProperty("--d", (2.8 + Math.random() * 1.4).toFixed(2) + "s");
       gift.style.setProperty("--delay", (Math.random() * 0.9).toFixed(2) + "s");
       fragment.appendChild(gift);
     }
@@ -1308,6 +1311,7 @@
     bindEvents();
     syncSoundButton();
     buildSnow();
+    if (window.FX) window.FX.init();
     registerServiceWorker();
 
     if (TV_MODE) {

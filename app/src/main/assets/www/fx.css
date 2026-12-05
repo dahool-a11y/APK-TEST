@@ -1,0 +1,267 @@
+/* ---------- Weihnachts-Deko und Überraschungs-Effekte ---------- */
+
+/* Schneehaufen am unteren Rand: wächst mit Spielfortschritt und Zeit */
+.drift {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 17vh;
+  pointer-events: none;
+  transform: translateY(calc((1 - var(--lvl, 0)) * 102%));
+  transition: transform 6s ease-in-out;
+  will-change: transform;
+}
+
+.drift i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.drift-back {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0 14 C90 6 170 40 270 26 S450 4 560 30 S780 46 880 22 S970 4 1000 10 L1000 100 L0 100Z' fill='%23b4cfe3'/%3E%3C/svg%3E");
+}
+
+.drift-front {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C100 12 200 54 330 38 S560 24 660 44 S860 58 940 32 S990 20 1000 24 L1000 100 L0 100Z' fill='%23f3f8fc'/%3E%3C/svg%3E");
+}
+
+.fx-deco {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.fx-pine {
+  display: block;
+  bottom: 3vh;
+  width: min(62vw, 520px);
+  opacity: .95;
+}
+
+.fx-pine-l { left: -12vw; transform: rotate(-16deg); }
+.fx-pine-r { right: -12vw; transform: scaleX(-1) rotate(-16deg); }
+
+.tv-mode .fx-side {
+  display: block;
+  bottom: 5vh;
+}
+
+.fx-tree { left: 1.5vw; height: 54vh; }
+.fx-snowman { right: 2vw; height: 40vh; }
+.fx-cane-a { left: 20vw; height: 24vh; bottom: 6vh !important; transform: rotate(-12deg); }
+.fx-cane-b { right: 21vw; height: 20vh; bottom: 6vh !important; transform: rotate(10deg) scaleX(-1); }
+
+.tv-mode .fx-pine { display: none; }
+
+/* Lichterkette am oberen Rand */
+.garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 40px;
+  pointer-events: none;
+}
+
+.garland svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 34px;
+}
+
+.garland path {
+  fill: none;
+  stroke: #0a2a20;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.garland i {
+  position: absolute;
+  width: 9px;
+  height: 14px;
+  margin-left: -4.5px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: var(--c);
+  box-shadow: 0 0 9px 1px var(--c);
+  animation: bulb 2.6s ease-in-out var(--d) infinite;
+}
+
+.garland i::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: -4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #1c4a3a;
+}
+
+@keyframes bulb {
+  0%, 100% { opacity: .38; }
+  50% { opacity: 1; }
+}
+
+/* Ebene für Überraschungs-Effekte */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-sleigh {
+  position: absolute;
+  left: 0;
+  top: var(--y, 14vh);
+  width: var(--w, 60vw);
+  will-change: transform;
+}
+
+.fx-sleigh img {
+  display: block;
+  width: 100%;
+}
+
+.fx-sleigh::before {
+  content: "";
+  position: absolute;
+  right: 98%;
+  top: 40%;
+  width: 70%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 100% 50%, rgba(255, 233, 160, .75), rgba(255, 233, 160, 0) 70%);
+  opacity: .8;
+}
+
+.fx-star {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 150px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(to left, rgba(255, 255, 255, .95), rgba(255, 227, 163, 0));
+  transform-origin: 100% 50%;
+  will-change: transform, opacity;
+}
+
+.fx-hang {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--s);
+  margin-left: calc(var(--s) / -2);
+  will-change: transform;
+}
+
+.fx-hang .swing {
+  position: relative;
+  transform-origin: 50% 0;
+}
+
+.fx-hang .string {
+  display: block;
+  width: 2px;
+  height: var(--len);
+  margin: 0 auto;
+  background: rgba(255, 233, 160, .8);
+}
+
+.fx-hang img {
+  display: block;
+  width: var(--s);
+  margin-top: -6px;
+}
+
+.fx-flake {
+  position: absolute;
+  left: 0;
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: gust var(--d) ease-in var(--delay) both;
+}
+
+@keyframes gust {
+  0% { opacity: 0; transform: translate(-8vw, 0) rotate(0deg); }
+  12% { opacity: .9; }
+  100% { opacity: 0; transform: translate(112vw, var(--dy)) rotate(260deg); }
+}
+
+.fx-aurora {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 0;
+  height: 46vh;
+  background:
+    linear-gradient(100deg, transparent 5%, rgba(80, 255, 180, .20) 32%, rgba(110, 170, 255, .20) 58%, rgba(210, 120, 255, .14) 78%, transparent 96%);
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+  animation: aurora 8s ease-in-out both;
+}
+
+@keyframes aurora {
+  0% { opacity: 0; transform: translateX(-8%) skewX(-6deg); }
+  30%, 70% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(8%) skewX(6deg); }
+}
+
+/* Finale */
+.finale-tree {
+  display: block;
+  width: min(36vw, 180px);
+  max-height: 34vh;
+  margin: 0 auto 6px;
+  object-fit: contain;
+  animation: treePop 1.1s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+
+@keyframes treePop {
+  0% { opacity: 0; transform: scale(.2) translateY(40px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.finale-wreath {
+  display: block;
+  width: 96px;
+  margin: 0 auto 4px;
+  animation: treePop .9s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+
+.holly {
+  display: block;
+  width: 78px;
+  margin: 0 auto 6px;
+  animation: hollySway 5s ease-in-out infinite;
+  transform-origin: 50% 70%;
+}
+
+@keyframes hollySway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+.gift-rise-img {
+  position: absolute;
+  left: var(--x);
+  bottom: -14%;
+  width: var(--s, 54px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: giftRise var(--d, 3s) ease-out var(--delay, 0s) both;
+}
