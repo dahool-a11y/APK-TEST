@@ -131,17 +131,6 @@
   width: 100%;
 }
 
-.fx-sleigh::before {
-  content: "";
-  position: absolute;
-  right: 98%;
-  top: 40%;
-  width: 70%;
-  height: 22%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 100% 50%, rgba(255, 233, 160, .75), rgba(255, 233, 160, 0) 70%);
-  opacity: .8;
-}
 
 .fx-star {
   position: absolute;
@@ -350,3 +339,89 @@
   45% { transform: rotate(5deg); }
   70% { transform: rotate(-3deg); }
 }
+
+/* Dorf als Kulisse am unteren Rand */
+.fx-village {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 20vh;
+  object-fit: cover;
+  object-position: center bottom;
+  opacity: .62;
+  pointer-events: none;
+}
+
+.tv-mode .fx-village { height: 22vh; opacity: .85; object-position: center 32%; }
+
+/* Frage-Ansicht: Baum und Schneemann weichen dem Fragezeichen */
+.fx-tree, .fx-snowman { transition: opacity .45s ease; }
+body[data-view="viewQuestion"] .fx-tree,
+body[data-view="viewQuestion"] .fx-snowman { opacity: 0; }
+
+.fx-qmark { right: -3vw; top: 12vh; height: 17vh; opacity: .95; transform-origin: 50% 85%; }
+.tv-mode body[data-view="viewQuestion"] .fx-qmark {
+  display: block;
+  animation: qIn .95s cubic-bezier(.2, 1.35, .4, 1) .35s backwards, qFloat 4.6s ease-in-out 1.3s infinite;
+}
+.tv-mode .fx-qmark { right: 3vw; top: auto; bottom: 9vh; height: 64vh; }
+
+@keyframes qIn {
+  from { transform: translateY(40px) scale(.1) rotate(-30deg); opacity: 0; }
+  to   { transform: none; opacity: .95; }
+}
+@keyframes qFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-1.6vh) rotate(3deg); }
+}
+
+/* Szenenwechsel */
+.fx-wipe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12%;
+  width: 124%;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,.10) 0 3px, transparent 4px) 0 0 / 90px 90px,
+    radial-gradient(circle at 70% 70%, rgba(255,255,255,.08) 0 2px, transparent 3px) 0 0 / 60px 60px,
+    linear-gradient(90deg, #0b2f26, #14503f 70%, #1d6b55);
+  will-change: transform;
+}
+.fx-wipe::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: 14px;
+  background: linear-gradient(90deg, rgba(243,248,252,0), #f3f8fc);
+}
+.fx-wipe img {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  height: 24vh;
+  margin: -12vh 0 0 -6px;
+  will-change: transform;
+}
+.tv-mode .fx-wipe img { height: 34vh; margin-top: -17vh; }
+
+/* Schlitten-Staub */
+.fx-dust {
+  position: absolute;
+  left: 0; top: 0;
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c8 0, #ffd45a 45%, rgba(255, 190, 40, 0) 75%);
+  will-change: transform, opacity;
+}
+
+/* TV: Frage bekommt links den Platz, rechts steht das Fragezeichen */
+.tv-mode body[data-view="viewQuestion"] .question-scroll,
+.tv-mode body[data-view="viewQuestion"] .question-top { padding-right: 30%; }
+.fx-cane-a, .fx-cane-b { transition: opacity .45s ease; }
+body[data-view="viewQuestion"] .fx-cane-a,
+body[data-view="viewQuestion"] .fx-cane-b { opacity: 0; }
+.fx-village { transition: opacity .5s ease; }
+.tv-mode body[data-view="viewQuestion"] .fx-village { opacity: 0; }

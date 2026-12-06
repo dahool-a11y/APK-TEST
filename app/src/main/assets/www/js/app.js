@@ -137,7 +137,20 @@
 
   /* ---------------- Ansichten ---------------- */
 
+  let wipePending = false;
   function showView(id) {
+    const current = document.querySelector(".view.is-active");
+    if (current && current.id === "viewPlayer" && id === "viewQuestion" &&
+        window.FX && window.FX.wipe && !animationsOff()) {
+      if (wipePending) return;
+      wipePending = true;
+      window.FX.wipe(function () { wipePending = false; applyView(id); });
+      return;
+    }
+    applyView(id);
+  }
+
+  function applyView(id) {
     const views = [
       el.viewSetup, el.viewGift, el.viewPlayer, el.viewQuestion,
       el.viewCorrect, el.viewWrong, el.viewExhausted, el.viewFinished

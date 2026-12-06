@@ -133,7 +133,52 @@
       { transform: "translate(" + (travel - width * 1.1) + "px, " + rise + "px) rotate(-4deg)" }
     ], { duration: duration, easing: "linear", fill: "both" });
     later(wrap, duration + 200);
+    // Goldstaub: fällt hinter den Kufen aus dem Schlitten
+    const started = Date.now();
+    const timer = window.setInterval(function () {
+      if (!wrap.parentNode || Date.now() - started > duration) { window.clearInterval(timer); return; }
+      const box = wrap.getBoundingClientRect();
+      for (let i = 0; i < 2; i += 1) {
+        const dust = make("div", "fx-dust", layer);
+        const size = rand(3, 8);
+        dust.style.setProperty("--s", size.toFixed(1) + "px");
+        const x = box.left + box.width * rand(0.03, 0.12);
+        const y = box.top + box.height * rand(0.62, 0.86);
+        const fall = rand(40, 130), drift = -rand(10, 70);
+        dust.animate([
+          { transform: "translate(" + x + "px," + y + "px) scale(1)", opacity: 1 },
+          { transform: "translate(" + (x + drift * .5) + "px," + (y + fall * .4) + "px) scale(1.2)", opacity: .9, offset: .35 },
+          { transform: "translate(" + (x + drift) + "px," + (y + fall) + "px) scale(.2)", opacity: 0 }
+        ], { duration: rand(900, 1600), easing: "ease-out", fill: "both" });
+        later(dust, 1700);
+      }
+    }, 55);
     return duration;
+  }
+
+  /* Szenenwechsel: Schneevorhang mit rollendem Baum, getauscht wird im verdeckten Moment */
+  let wiping = false;
+  function wipe(swap) {
+    if (reduce || !layer || wiping) { swap(); return; }
+    wiping = true;
+    const panel = make("div", "fx-wipe", layer);
+    const tree = image("tree-lying", "", panel);
+    const w = window.innerWidth;
+    const start = -(w * 1.24 + w * 0.6);
+    const total = 1250;
+    panel.animate([
+      { transform: "translateX(" + start + "px)", easing: "cubic-bezier(.3,.1,.3,1)" },
+      { transform: "translateX(0)", offset: .42 },
+      { transform: "translateX(0)", offset: .5, easing: "cubic-bezier(.6,0,.9,.5)" },
+      { transform: "translateX(" + (w * 1.3) + "px)" }
+    ], { duration: total, fill: "both" });
+    tree.animate([
+      { transform: "rotate(-14deg) translateY(-1vh)" },
+      { transform: "rotate(10deg) translateY(1.5vh)", offset: .5 },
+      { transform: "rotate(-6deg) translateY(0)" }
+    ], { duration: total, easing: "ease-in-out", fill: "both" });
+    window.setTimeout(function () { try { swap(); } catch (e) { /* weiter */ } }, total * 0.46);
+    window.setTimeout(function () { wiping = false; if (panel.parentNode) panel.parentNode.removeChild(panel); }, total + 100);
   }
 
   function shootingStar() {
@@ -234,6 +279,7 @@
   function onView(id, game) {
     if (!started) return;
     setLevel(levelFor(game));
+    document.body.setAttribute("data-view", id);
     const previous = currentView;
     currentView = id;
     if (id === previous) return;
@@ -274,5 +320,5 @@
     schedule();
   }
 
-  window.FX = { init: init, onView: onView, play: play };
+  window.FX = { init: init, onView: onView, play: play, wipe: wipe };
 })();
