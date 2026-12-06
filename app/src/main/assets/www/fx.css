@@ -38,12 +38,12 @@
 .fx-pine {
   display: block;
   bottom: 3vh;
-  width: min(62vw, 520px);
+  width: min(46vw, 400px);
   opacity: .95;
 }
 
-.fx-pine-l { left: -12vw; transform: rotate(-16deg); }
-.fx-pine-r { right: -12vw; transform: scaleX(-1) rotate(-16deg); }
+.fx-pine-l { left: -15vw; transform: rotate(-16deg); }
+.fx-pine-r { right: -15vw; transform: scaleX(-1) rotate(-16deg); }
 
 .tv-mode .fx-side {
   display: block;
