@@ -634,7 +634,7 @@
         run.tickTimer = window.setInterval(function () { Sounds.tick(); }, 115);
       }
 
-      const windowWidth = parts.windowEl.getBoundingClientRect().width || 1;
+      const windowWidth = parts.windowEl.offsetWidth || 1;
       const finalItem = parts.finalItem;
       const firstItem = parts.firstItem;
       const centerOf = function (item) {

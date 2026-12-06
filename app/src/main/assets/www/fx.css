@@ -425,3 +425,7 @@ body[data-view="viewQuestion"] .fx-cane-a,
 body[data-view="viewQuestion"] .fx-cane-b { opacity: 0; }
 .fx-village { transition: opacity .5s ease; }
 .tv-mode body[data-view="viewQuestion"] .fx-village { opacity: 0; }
+
+/* TV: Roulette optisch in die Bildmitte, über dem Dorf */
+.tv-mode .gift-stage,
+.tv-mode .player-stage { padding-bottom: 13vh; }
