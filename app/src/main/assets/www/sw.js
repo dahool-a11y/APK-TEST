@@ -1,7 +1,7 @@
 /* Offline-Cache. Die App benötigt zur Laufzeit keine Netzwerkverbindung. */
 "use strict";
 
-const CACHE_NAME = "weihnachtsabend-v4";
+const CACHE_NAME = "weihnachtsabend-v5";
 const ASSETS = [
   "./",
   "./index.html",

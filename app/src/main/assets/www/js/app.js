@@ -58,7 +58,7 @@
       "finishedTitle", "finishedSubline", "winnerList", "btnNewGame",
       "confirmDialog", "confirmTitle", "confirmText", "btnCancelRestart", "btnConfirmRestart",
       "toast", "snow", "screenFlash",
-      "giftHero", "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
+      "giftHero", "santaFailHero", "qmark", "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
       "btnTvClose", "btnTvToggle", "btnTvCast", "tvCastState", "tvStart", "btnTvStart", "tvStatus"
     ].forEach(function (id) {
       el[id] = byId(id);
@@ -137,16 +137,7 @@
 
   /* ---------------- Ansichten ---------------- */
 
-  let wipePending = false;
   function showView(id) {
-    const current = document.querySelector(".view.is-active");
-    if (current && current.id === "viewPlayer" && id === "viewQuestion" &&
-        window.FX && window.FX.wipe && !animationsOff()) {
-      if (wipePending) return;
-      wipePending = true;
-      window.FX.wipe(function () { wipePending = false; applyView(id); });
-      return;
-    }
     applyView(id);
   }
 
@@ -294,8 +285,6 @@
         const questionChanged = el.answerPanel.dataset.questionId !== game.currentQuestionId;
         el.qGift.textContent = String(game.currentGift);
         el.qPlayer.textContent = player ? player.name : "?";
-        el.questionLv.textContent = question.lv;
-        el.questionEn.textContent = question.en;
         el.answerLv.textContent = question.answerLv || "–";
         el.answerEn.textContent = question.answerEn || "–";
         if (questionChanged) {
@@ -304,8 +293,18 @@
         }
         el.btnCorrect.disabled = false;
         el.btnWrong.disabled = false;
+        const activeView = document.querySelector(".view.is-active");
+        const freshQuestion = !activeView || activeView.id !== "viewQuestion" || questionChanged;
         showView("viewQuestion");
         el.questionScroll.scrollTop = 0;
+        if (freshQuestion && !animationsOff()) {
+          playQmarkHero();
+          const lvEnd = typeInto(el.questionLv, question.lv, 1250);
+          typeInto(el.questionEn, question.en, lvEnd + 150);
+        } else {
+          el.questionLv.textContent = question.lv;
+          el.questionEn.textContent = question.en;
+        }
         break;
       }
 
@@ -318,7 +317,7 @@
           ? "Skatīt rezultātu"
           : "Nākamā dāvana";
         showView("viewCorrect");
-        playGiftHero();
+        playGiftHero(el.giftHero, "hop");
         buildConfetti();
         playEffect("win");
         triggerFlash(false);
@@ -331,6 +330,7 @@
         el.loserName.textContent = player ? player.name : "?";
         el.loserGift.textContent = "Dāvana Nr. " + (outcome ? outcome.gift : "–");
         showView("viewWrong");
+        playGiftHero(el.santaFailHero, "shake");
         playEffect("lose");
         triggerFlash(true);
         shakeScreen();
@@ -350,10 +350,10 @@
         const open = game.openGifts.length;
         const active = game.activePlayerIds.length;
         el.finishedTitle.textContent = open === 0
-          ? "Visas dāvanas ir izdalītas."
+          ? "Priecīgus Ziemassvētkus!"
           : "Spēle beigusies.";
         el.finishedSubline.textContent = open === 0
-          ? "Priecīgus Ziemassvētkus!"
+          ? "Lūk, jūsu dāvanas!"
           : "Atlikušās dāvanas netika izdalītas.";
 
         el.winnerList.replaceChildren();
@@ -363,7 +363,7 @@
           empty.textContent = "Šajā kārtā vēl nav izdalīta neviena dāvana.";
           el.winnerList.appendChild(empty);
         } else {
-          winners.forEach(function (winner) {
+          winners.slice().sort(function (a, b) { return a.gift - b.gift; }).forEach(function (winner) {
             const li = document.createElement("li");
             const gift = document.createElement("span");
             gift.className = "winner-gift-number";
@@ -375,6 +375,7 @@
             el.winnerList.appendChild(li);
           });
         }
+        el.winnerList.dataset.count = String(winners.length);
 
         showView("viewFinished");
         break;
@@ -770,8 +771,7 @@
 
   /* Das Geschenk springt erst groß in der Bildmitte, hüpft und fliegt dann
      an seinen Platz über dem Text (FLIP-Animation, nur transform/opacity). */
-  function playGiftHero() {
-    const hero = el.giftHero;
+  function playGiftHero(hero, mode) {
     if (!hero || animationsOff() || typeof hero.animate !== "function") return;
     try {
       const rect = hero.getBoundingClientRect();
@@ -786,10 +786,21 @@
       const dx = (vw / 2 - (rect.left + rect.width / 2)) / zoom;
       const dy = (vh / 2 - (rect.top + rect.height / 2)) / zoom;
       const hop = bigHeight / zoom;
-      const at = function (up, sx, sy) {
-        return "translate(" + dx + "px," + (dy - up) + "px) scale(" + (k * sx) + "," + (k * sy) + ")";
+      const at = function (up, sx, sy, rot) {
+        return "translate(" + dx + "px," + (dy - up) + "px) rotate(" + (rot || 0) + "deg) scale(" + (k * sx) + "," + (k * sy) + ")";
       };
-      hero.animate([
+      const frames = mode === "shake" ? [
+        { transform: at(0, 0.2, 0.2, -25), opacity: 0, offset: 0 },
+        { transform: at(0, 1, 1, 0), opacity: 1, offset: 0.12, easing: "cubic-bezier(.2,1.3,.4,1)" },
+        { transform: at(0, 1, 1, -7), offset: 0.2 },
+        { transform: at(0, 1, 1, 6), offset: 0.27 },
+        { transform: at(0, 1, 1, -5), offset: 0.34 },
+        { transform: at(0, 1, 1, 4), offset: 0.41 },
+        { transform: at(0, 1, 1, -2), offset: 0.48 },
+        { transform: at(0, 1, 1, 0), offset: 0.54 },
+        { transform: at(0, 1, 1, 0), offset: 0.68, easing: "cubic-bezier(.55,0,.2,1)" },
+        { transform: "translate(0,0) rotate(0deg) scale(1,1)", opacity: 1, offset: 1 }
+      ] : [
         { transform: at(0, 0.2, 0.2), opacity: 0, offset: 0 },
         { transform: at(0, 1, 1), opacity: 1, offset: 0.1, easing: "cubic-bezier(.2,1.4,.4,1)" },
         { transform: at(hop * 0.22, 0.97, 1.04), offset: 0.2, easing: "ease-out" },
@@ -800,8 +811,67 @@
         { transform: at(0, 1, 1), offset: 0.58 },
         { transform: at(0, 1, 1), offset: 0.68, easing: "cubic-bezier(.55,0,.2,1)" },
         { transform: "translate(0,0) scale(1,1)", opacity: 1, offset: 1 }
-      ], { duration: 2500, fill: "backwards" });
+      ];
+      hero.animate(frames, { duration: 2500, fill: "backwards" });
     } catch (error) { /* Animation ist Deko */ }
+  }
+
+  /* Fragezeichen: groß in der Mitte einblenden, dann an seinen Platz zoomen */
+  function playQmarkHero() {
+    const q = el.qmark;
+    if (!q || animationsOff() || typeof q.animate !== "function") return;
+    try {
+      q.classList.remove("is-floating");
+      const rect = q.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const bigHeight = Math.min(vh * 0.72, (vw * 0.8) * (rect.height / rect.width));
+      const k = bigHeight / rect.height;
+      const dx = vw / 2 - (rect.left + rect.width / 2);
+      const dy = vh / 2 - (rect.top + rect.height / 2);
+      const at = function (sc, rot) {
+        return "translate(" + dx + "px," + dy + "px) rotate(" + rot + "deg) scale(" + (k * sc) + ")";
+      };
+      const anim = q.animate([
+        { transform: at(0.1, -35), opacity: 0, offset: 0 },
+        { transform: at(1.04, 5), opacity: 1, offset: 0.2, easing: "ease-in-out" },
+        { transform: at(1, -4), offset: 0.32, easing: "ease-in-out" },
+        { transform: at(1, 3), offset: 0.44, easing: "ease-in-out" },
+        { transform: at(1, 0), offset: 0.52, easing: "cubic-bezier(.55,0,.2,1)" },
+        { transform: "translate(0,0) rotate(0deg) scale(1)", opacity: 1, offset: 1 }
+      ], { duration: 1900, fill: "backwards" });
+      anim.onfinish = function () { q.classList.add("is-floating"); };
+    } catch (error) { /* Animation ist Deko */ }
+  }
+
+  /* Text Buchstabe für Buchstabe aufbauen; das Layout bleibt stabil, weil
+     alle Zeichen von Anfang an da sind und nur eingeblendet werden. */
+  function typeInto(node, text, delay) {
+    node.replaceChildren();
+    const frag = document.createDocumentFragment();
+    const step = Math.max(14, Math.min(38, 1300 / Math.max(1, text.length)));
+    let index = 0;
+    text.split(" ").forEach(function (word, wi, all) {
+      const wrap = document.createElement("span");
+      wrap.className = "tw-word";
+      Array.from(word).forEach(function (ch) {
+        const span = document.createElement("span");
+        span.className = "tw";
+        span.textContent = ch;
+        span.style.animationDelay = (delay + index * step) + "ms";
+        index += 1;
+        wrap.appendChild(span);
+      });
+      frag.appendChild(wrap);
+      if (wi < all.length - 1) {
+        frag.appendChild(document.createTextNode(" "));
+        index += 1;
+      }
+    });
+    node.appendChild(frag);
+    node.setAttribute("aria-label", text);
+    return delay + index * step;
   }
 
   /* ---------------- Timer und Sperren ---------------- */

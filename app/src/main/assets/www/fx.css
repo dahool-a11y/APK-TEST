@@ -308,29 +308,26 @@
 }
 
 .view-correct .celebration > .kicker { animation-delay: 1.85s; }
-.view-correct .celebration > h2 { animation-delay: 1.95s; }
+.view-correct .celebration > h2:not(.x) { animation-delay: 1.95s; }
 .view-correct .celebration > .winner-name { animation-delay: 2.05s; }
 .view-correct .celebration > .winner-copy { animation-delay: 2.15s; }
 .view-correct .celebration > .btn { animation-delay: 2.3s; }
 
-/* Falsch: Weihnachtsmann mit Facepalm rutscht herein und schüttelt den Kopf */
+/* Falsch: Weihnachtsmann mit Facepalm erscheint groß in der Mitte, schüttelt den Kopf und fliegt an seinen Platz */
 .celebration-icon.santa-fail {
   width: auto;
   height: clamp(140px, 25vh, 220px);
   margin-bottom: clamp(10px, 2vh, 20px);
-  transform-origin: 50% 90%;
-  animation: santaIn .75s cubic-bezier(.2, 1.25, .3, 1) both, santaNo 1.1s ease-in-out .9s 2;
+  animation: none;
+  will-change: transform, opacity;
 }
 
 .santa-fail img {
   display: block;
   width: auto;
   height: 100%;
-}
-
-@keyframes santaIn {
-  from { opacity: 0; transform: translateX(70vw) rotate(14deg) scale(.8); }
-  to { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+  transform-origin: 50% 90%;
+  animation: santaNo 1.2s ease-in-out 2.8s 2;
 }
 
 @keyframes santaNo {
@@ -339,6 +336,14 @@
   45% { transform: rotate(5deg); }
   70% { transform: rotate(-3deg); }
 }
+
+.view-wrong .celebration > :not(.celebration-icon) {
+  animation: riseIn .7s cubic-bezier(.18, .9, .24, 1) both;
+}
+.view-wrong .celebration > h2:not(.x) { animation-delay: 1.95s; }
+.view-wrong .celebration > .winner-name { animation-delay: 2.05s; }
+.view-wrong .celebration > .winner-copy { animation-delay: 2.15s; }
+.view-wrong .celebration > .btn { animation-delay: 2.3s; }
 
 /* Dorf als Kulisse am unteren Rand */
 .fx-village {
@@ -360,17 +365,11 @@
 body[data-view="viewQuestion"] .fx-tree,
 body[data-view="viewQuestion"] .fx-snowman { opacity: 0; }
 
-.fx-qmark { right: -3vw; top: 12vh; height: 17vh; opacity: .95; transform-origin: 50% 85%; }
-.tv-mode body[data-view="viewQuestion"] .fx-qmark {
-  display: block;
-  animation: qIn .95s cubic-bezier(.2, 1.35, .4, 1) .35s backwards, qFloat 4.6s ease-in-out 1.3s infinite;
-}
+.fx-qmark { right: 4vw; top: 16.5vh; height: 13vh; opacity: .95; transform-origin: 50% 50%; will-change: transform, opacity; }
+body[data-view="viewQuestion"] .fx-qmark { display: block; }
+.fx-qmark.is-floating { animation: qFloat 4.6s ease-in-out infinite; }
 .tv-mode .fx-qmark { right: 3vw; top: auto; bottom: 9vh; height: 64vh; }
 
-@keyframes qIn {
-  from { transform: translateY(40px) scale(.1) rotate(-30deg); opacity: 0; }
-  to   { transform: none; opacity: .95; }
-}
 @keyframes qFloat {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-1.6vh) rotate(3deg); }
@@ -429,3 +428,49 @@ body[data-view="viewQuestion"] .fx-cane-b { opacity: 0; }
 /* TV: Roulette optisch in die Bildmitte, über dem Dorf */
 .tv-mode .gift-stage,
 .tv-mode .player-stage { padding-bottom: 13vh; }
+
+/* Frage: Buchstabe für Buchstabe */
+.tw-word { display: inline-block; white-space: nowrap; }
+.tw {
+  display: inline-block;
+  animation: twIn .3s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+@keyframes twIn {
+  from { opacity: 0; transform: translateY(.4em) scale(.6); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Abschluss: Geschenke-Tabelle in 2 bis 3 Spalten */
+.finished-card { width: min(100%, 720px); }
+.finished-card h2 { font-size: clamp(2rem, 8vw, 3.4rem); text-wrap: balance; }
+.finished-card .winner-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 44vh;
+}
+.tv-mode .finished-card { width: min(100%, 1500px); }
+.tv-mode .finished-card h2 { font-size: 4.6rem; }
+.tv-mode .finished-card .winner-list {
+  max-height: none;
+  overflow: visible;
+  gap: 12px 16px;
+  font-size: 1.5rem;
+}
+.tv-mode .finished-card .winner-list[data-count="1"],
+.tv-mode .finished-card .winner-list[data-count="2"],
+.tv-mode .finished-card .winner-list[data-count="3"],
+.tv-mode .finished-card .winner-list[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-mode .finished-card .winner-list:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* TV-Abschluss: Tabelle ohne Überlappung */
+.tv-mode .finished-card { width: min(100%, 1180px); }
+.tv-mode .finished-card h2 { font-size: 3.2rem; }
+.tv-mode .finale-tree { display: none; }
+.tv-mode .finished-card .message-icon { display: none; }
+.tv-mode body[data-view="viewFinished"] .fx-village,
+body[data-view="viewFinished"] .fx-cane-a,
+body[data-view="viewFinished"] .fx-cane-b { opacity: 0; }
+.tv-mode .finished-card { width: 800px !important; max-width: 800px !important; margin-inline: auto; }
