@@ -58,7 +58,7 @@
       "finishedTitle", "finishedSubline", "winnerList", "btnNewGame",
       "confirmDialog", "confirmTitle", "confirmText", "btnCancelRestart", "btnConfirmRestart",
       "toast", "snow", "screenFlash",
-      "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
+      "giftHero", "btnTv", "btnTvSetup", "tvDialog", "tvTitle", "tvText", "tvUrl", "tvClients",
       "btnTvClose", "btnTvToggle", "btnTvCast", "tvCastState", "tvStart", "btnTvStart", "tvStatus"
     ].forEach(function (id) {
       el[id] = byId(id);
@@ -305,6 +305,7 @@
           ? "Skatīt rezultātu"
           : "Nākamā dāvana";
         showView("viewCorrect");
+        playGiftHero();
         buildConfetti();
         playEffect("win");
         triggerFlash(false);
@@ -752,6 +753,42 @@
     Sounds.toggle();
     syncSoundButton();
     if (Sounds.isEnabled()) Sounds.reveal();
+  }
+
+  /* Das Geschenk springt erst groß in der Bildmitte, hüpft und fliegt dann
+     an seinen Platz über dem Text (FLIP-Animation, nur transform/opacity). */
+  function playGiftHero() {
+    const hero = el.giftHero;
+    if (!hero || animationsOff() || typeof hero.animate !== "function") return;
+    try {
+      const rect = hero.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const zoom = TV_MODE
+        ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tvz")) || 1)
+        : 1;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const bigHeight = Math.min(vh * 0.6, (vw * 0.86) * (rect.height / rect.width));
+      const k = bigHeight / rect.height;
+      const dx = (vw / 2 - (rect.left + rect.width / 2)) / zoom;
+      const dy = (vh / 2 - (rect.top + rect.height / 2)) / zoom;
+      const hop = bigHeight / zoom;
+      const at = function (up, sx, sy) {
+        return "translate(" + dx + "px," + (dy - up) + "px) scale(" + (k * sx) + "," + (k * sy) + ")";
+      };
+      hero.animate([
+        { transform: at(0, 0.2, 0.2), opacity: 0, offset: 0 },
+        { transform: at(0, 1, 1), opacity: 1, offset: 0.1, easing: "cubic-bezier(.2,1.4,.4,1)" },
+        { transform: at(hop * 0.22, 0.97, 1.04), offset: 0.2, easing: "ease-out" },
+        { transform: at(0, 1.06, 0.94), offset: 0.28, easing: "ease-in" },
+        { transform: at(hop * 0.14, 0.98, 1.03), offset: 0.37, easing: "ease-out" },
+        { transform: at(0, 1.04, 0.96), offset: 0.44, easing: "ease-in" },
+        { transform: at(hop * 0.07, 0.99, 1.01), offset: 0.52, easing: "ease-out" },
+        { transform: at(0, 1, 1), offset: 0.58 },
+        { transform: at(0, 1, 1), offset: 0.68, easing: "cubic-bezier(.55,0,.2,1)" },
+        { transform: "translate(0,0) scale(1,1)", opacity: 1, offset: 1 }
+      ], { duration: 2500, fill: "backwards" });
+    } catch (error) { /* Animation ist Deko */ }
   }
 
   /* ---------------- Timer und Sperren ---------------- */

@@ -292,3 +292,61 @@
 .tv-mode .intro-santa {
   height: 24vh;
 }
+
+/* Richtig: Geschenk springt groß ins Bild und fliegt dann an seinen Platz */
+.celebration-icon.gift-hero {
+  width: auto;
+  height: clamp(150px, 27vh, 236px);
+  margin-bottom: clamp(10px, 2vh, 20px);
+  animation: none;
+  will-change: transform, opacity;
+}
+
+.gift-hero img {
+  display: block;
+  width: auto;
+  height: 100%;
+  animation: giftFloat 3.2s ease-in-out 3s infinite;
+}
+
+@keyframes giftFloat {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
+
+.view-correct .celebration > :not(.celebration-icon) {
+  animation: riseIn .7s cubic-bezier(.18, .9, .24, 1) both;
+}
+
+.view-correct .celebration > .kicker { animation-delay: 1.85s; }
+.view-correct .celebration > h2 { animation-delay: 1.95s; }
+.view-correct .celebration > .winner-name { animation-delay: 2.05s; }
+.view-correct .celebration > .winner-copy { animation-delay: 2.15s; }
+.view-correct .celebration > .btn { animation-delay: 2.3s; }
+
+/* Falsch: Weihnachtsmann mit Facepalm rutscht herein und schüttelt den Kopf */
+.celebration-icon.santa-fail {
+  width: auto;
+  height: clamp(140px, 25vh, 220px);
+  margin-bottom: clamp(10px, 2vh, 20px);
+  transform-origin: 50% 90%;
+  animation: santaIn .75s cubic-bezier(.2, 1.25, .3, 1) both, santaNo 1.1s ease-in-out .9s 2;
+}
+
+.santa-fail img {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+
+@keyframes santaIn {
+  from { opacity: 0; transform: translateX(70vw) rotate(14deg) scale(.8); }
+  to { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+}
+
+@keyframes santaNo {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-6deg); }
+  45% { transform: rotate(5deg); }
+  70% { transform: rotate(-3deg); }
+}
