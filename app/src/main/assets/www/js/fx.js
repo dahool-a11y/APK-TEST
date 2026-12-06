@@ -298,7 +298,7 @@
       if (card && !card.querySelector(".finale-tree")) {
         const icon = card.querySelector(".message-icon");
         if (icon) icon.hidden = true;
-        const tree = image("tree", "finale-tree", null);
+        const tree = image("santa", "finale-tree", null);
         card.insertBefore(tree, card.firstChild);
       }
     }

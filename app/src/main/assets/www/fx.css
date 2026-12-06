@@ -212,8 +212,8 @@
 /* Finale */
 .finale-tree {
   display: block;
-  width: min(36vw, 180px);
-  max-height: 34vh;
+  width: auto;
+  height: clamp(110px, 18vh, 170px);
   margin: 0 auto 6px;
   object-fit: contain;
   animation: treePop 1.1s cubic-bezier(.2, 1.5, .4, 1) both;
@@ -468,7 +468,7 @@ body[data-view="viewQuestion"] .fx-cane-b { opacity: 0; }
 /* TV-Abschluss: Tabelle ohne Überlappung */
 .tv-mode .finished-card { width: min(100%, 1180px); }
 .tv-mode .finished-card h2 { font-size: 3.2rem; }
-.tv-mode .finale-tree { display: none; }
+.tv-mode .finale-tree { height: 19vh; }
 .tv-mode .finished-card .message-icon { display: none; }
 .tv-mode body[data-view="viewFinished"] .fx-village,
 body[data-view="viewFinished"] .fx-cane-a,
@@ -481,7 +481,7 @@ body[data-view="viewFinished"] .fx-cane-b { opacity: 0; }
 
 .logo-hero {
   display: block;
-  width: min(78vw, 360px);
+  width: min(88vw, 430px);
   height: auto;
   margin: 4px auto 0;
   animation: logoIn 1.1s cubic-bezier(.2, 1.3, .35, 1) .15s backwards, logoFloat 5s ease-in-out 1.4s infinite;
@@ -506,4 +506,4 @@ body[data-view="viewFinished"] .fx-cane-b { opacity: 0; }
   50% { transform: translateY(-5px) rotate(.6deg); }
 }
 @media (max-width: 560px) { .brand-logo { display: none; } }
-.tv-mode .logo-hero { height: 32vh; }
+.tv-mode .logo-hero { height: 46vh; }
