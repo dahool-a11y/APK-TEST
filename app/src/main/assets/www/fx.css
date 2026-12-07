@@ -507,3 +507,27 @@ body[data-view="viewFinished"] .fx-cane-b { opacity: 0; }
 }
 @media (max-width: 560px) { .brand-logo { display: none; } }
 .tv-mode .logo-hero { height: 46vh; }
+
+/* TV: keine Statusleiste, Ergebnisliste passt auch bei vielen Einträgen */
+.tv-mode .topbar { display: none !important; }
+
+.tv-mode #viewFinished {
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 2.5vh;
+  padding-bottom: 6vh;
+}
+.tv-mode .finished-card {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.tv-mode .finale-tree { height: 13vh; margin-bottom: 0; }
+.tv-mode .finished-card h2 { font-size: 2.8rem; margin-top: 2px; }
+.tv-mode .finished-card > p { margin-top: 4px; font-size: 1.15rem; }
+.tv-mode .finished-card .winner-list {
+  margin-top: 14px;
+  gap: 9px 14px;
+  font-size: 1.35rem;
+}
+.tv-mode .finished-card .winner-list li { min-height: 46px; padding: 5px 13px; }
+.tv-mode .finished-card .btn-wide { display: none; }
