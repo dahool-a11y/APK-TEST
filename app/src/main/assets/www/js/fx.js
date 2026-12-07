@@ -118,8 +118,10 @@
   /* ---------------- Überraschungs-Effekte ---------------- */
 
   function sleigh() {
-    const wrap = make("div", "fx-sleigh", layer);
-    const width = Math.max(260, Math.min(window.innerWidth * 0.62, 640));
+    // Schlitten fliegt in der Hintergrund-Ebene, also hinter allen Karten und Texten
+    const sky = document.querySelector(".ambient") || layer;
+    const wrap = make("div", "fx-sleigh", sky);
+    const width = Math.max(200, Math.min(window.innerWidth * 0.4, 440));
     wrap.style.setProperty("--w", width + "px");
     wrap.style.setProperty("--y", rand(9, 26).toFixed(0) + "vh");
     image("sleigh", "", wrap);
@@ -133,13 +135,19 @@
       { transform: "translate(" + (travel - width * 1.1) + "px, " + rise + "px) rotate(-4deg)" }
     ], { duration: duration, easing: "linear", fill: "both" });
     later(wrap, duration + 200);
+    // Ho-ho-ho, sobald der Schlitten ins Bild kommt (nicht doppelt, wenn das Handy auf den TV überträgt)
+    window.setTimeout(function () {
+      let casting = false;
+      try { casting = !!(window.AndroidTV && window.AndroidTV.presenting && window.AndroidTV.presenting()); } catch (e) { /* egal */ }
+      if (!casting && window.ChristmasSounds && window.ChristmasSounds.hohoho) window.ChristmasSounds.hohoho();
+    }, 800);
     // Goldstaub: fällt hinter den Kufen aus dem Schlitten
     const started = Date.now();
     const timer = window.setInterval(function () {
       if (!wrap.parentNode || Date.now() - started > duration) { window.clearInterval(timer); return; }
       const box = wrap.getBoundingClientRect();
       for (let i = 0; i < 2; i += 1) {
-        const dust = make("div", "fx-dust", layer);
+        const dust = make("div", "fx-dust", sky);
         const size = rand(3, 8);
         dust.style.setProperty("--s", size.toFixed(1) + "px");
         const x = box.left + box.width * rand(0.03, 0.12);

@@ -355,6 +355,8 @@
   object-fit: cover;
   object-position: center bottom;
   opacity: .62;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
   pointer-events: none;
 }
 
@@ -531,3 +533,8 @@ body[data-view="viewFinished"] .fx-cane-b { opacity: 0; }
 }
 .tv-mode .finished-card .winner-list li { min-height: 46px; padding: 5px 13px; }
 .tv-mode .finished-card .btn-wide { display: none; }
+
+/* Startbildschirm ohne Baum und Schneemann, im Abschluss ohne Baum */
+body[data-view="viewSetup"] .fx-tree,
+body[data-view="viewSetup"] .fx-snowman,
+body[data-view="viewFinished"] .fx-tree { opacity: 0; }

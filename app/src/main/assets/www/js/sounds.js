@@ -105,6 +105,57 @@
     tone(1320, 0.07, 0.2, "sine", 0.1);
   }
 
+  /* Tiefes, synthetisches „Ho-ho-ho": Sägezahn-Stimme durch zwei Formant-Filter (Vokal „o"),
+     leichtes Vibrato und ein Hauch Rauschen für das „h". */
+  function hohoho() {
+    if (!ensureContext()) return;
+    const base = context.currentTime + 0.02;
+    const pitches = [132, 118, 100];
+    pitches.forEach(function (f0, index) {
+      const t = base + index * 0.5;
+      const length = index === 2 ? 0.62 : 0.4;
+      const source = context.createOscillator();
+      source.type = "sawtooth";
+      source.frequency.setValueAtTime(f0 * 1.12, t);
+      source.frequency.exponentialRampToValueAtTime(f0 * 0.86, t + length);
+      const vibrato = context.createOscillator();
+      const vibratoGain = context.createGain();
+      vibrato.frequency.value = 6;
+      vibratoGain.gain.value = f0 * 0.025;
+      vibrato.connect(vibratoGain);
+      vibratoGain.connect(source.frequency);
+      const f1 = context.createBiquadFilter();
+      f1.type = "bandpass"; f1.frequency.value = 520; f1.Q.value = 5;
+      const f2 = context.createBiquadFilter();
+      f2.type = "bandpass"; f2.frequency.value = 940; f2.Q.value = 7;
+      const mix = context.createGain();
+      const envelope = context.createGain();
+      envelope.gain.setValueAtTime(0.0001, t);
+      envelope.gain.exponentialRampToValueAtTime(1, t + 0.07);
+      envelope.gain.exponentialRampToValueAtTime(0.55, t + length * 0.6);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      source.connect(f1); source.connect(f2);
+      f1.connect(mix); f2.connect(mix);
+      mix.gain.value = 1.6;
+      mix.connect(envelope); envelope.connect(master);
+      source.start(t); vibrato.start(t);
+      source.stop(t + length + 0.05); vibrato.stop(t + length + 0.05);
+      // Hauch für das „h"
+      const frames = Math.floor(context.sampleRate * 0.08);
+      const buffer = context.createBuffer(1, frames, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+      const noise = context.createBufferSource();
+      noise.buffer = buffer;
+      const noiseFilter = context.createBiquadFilter();
+      noiseFilter.type = "bandpass"; noiseFilter.frequency.value = 1500; noiseFilter.Q.value = 0.8;
+      const noiseGain = context.createGain();
+      noiseGain.gain.value = 0.25;
+      noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(master);
+      noise.start(t);
+    });
+  }
+
   function setEnabled(value) {
     enabled = Boolean(value);
     persist();
@@ -125,6 +176,7 @@
     lose: lose,
     tick: tick,
     reveal: reveal,
+    hohoho: hohoho,
     setEnabled: setEnabled,
     toggle: toggle,
     isEnabled: function () { return enabled; }
