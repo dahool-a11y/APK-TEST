@@ -74,7 +74,7 @@
   /* ---------- Echte Audio-Dateien (mit synthetischem Ersatz, falls Laden fehlschlägt) ---------- */
   const buffers = {};
   const loading = {};
-  const FILES = { win: "assets/audio/win.mp3", hohoho: "assets/audio/hohoho.mp3", intro: "assets/audio/intro.mp3" };
+  const FILES = { fail: "assets/audio/fail.mp3", question: "assets/audio/question.mp3", win: "assets/audio/win.mp3", hohoho: "assets/audio/hohoho.mp3", intro: "assets/audio/intro.mp3" };
 
   function loadBuffer(name) {
     if (buffers[name] || loading[name] || !context || typeof fetch !== "function") return;
@@ -86,9 +86,10 @@
       })
       .then(function (buffer) {
         buffers[name] = buffer;
-        if (name === "intro" && musicWanted) playMusic();
+        if (pendingOnce[name] !== undefined) { playBuffer(name, pendingOnce[name]); delete pendingOnce[name]; }
+        if (musicWanted === name) playMusic();
       })
-      .catch(function () { loading[name] = false; });
+      .catch(function () { loading[name] = false; if (pendingOnce[name] !== undefined) { delete pendingOnce[name]; } });
   }
 
   function preload() {
@@ -108,49 +109,67 @@
     return true;
   }
 
-  /* Intro-Musik: läuft in Schleife, solange der Startbildschirm offen ist */
-  let musicWanted = false;
+  /* Hintergrundmusik (eine Spur zugleich): "intro" auf dem Startbildschirm, "question" bei Fragen */
+  let musicWanted = null;
+  let musicName = null;
   let musicSource = null;
   let musicGain = null;
+  const MUSIC_VOLUME = { intro: 0.55, question: 0.5 };
 
   function playMusic() {
-    if (!musicWanted || musicSource) return;
+    if (!musicWanted || musicName === musicWanted) return;
     if (!ensureContext()) return;
-    if (!buffers.intro) { loadBuffer("intro"); return; }
+    if (!buffers[musicWanted]) { loadBuffer(musicWanted); return; }
+    fadeOutMusic();
+    musicName = musicWanted;
     musicSource = context.createBufferSource();
     musicGain = context.createGain();
-    musicSource.buffer = buffers.intro;
+    musicSource.buffer = buffers[musicName];
     musicSource.loop = true;
     musicGain.gain.setValueAtTime(0.0001, context.currentTime);
-    musicGain.gain.exponentialRampToValueAtTime(0.55, context.currentTime + 1.2);
+    musicGain.gain.exponentialRampToValueAtTime(MUSIC_VOLUME[musicName] || 0.5, context.currentTime + 1);
     musicSource.connect(musicGain);
     musicGain.connect(master);
     musicSource.start();
   }
 
-  function startMusic() {
-    musicWanted = true;
-    playMusic();
-  }
-
-  function stopMusic() {
-    musicWanted = false;
-    if (!musicSource || !context) { musicSource = null; return; }
+  function fadeOutMusic() {
+    if (!musicSource || !context) { musicSource = null; musicName = null; return; }
     const source = musicSource;
     const gain = musicGain;
     musicSource = null;
     musicGain = null;
+    musicName = null;
     try {
       gain.gain.cancelScheduledValues(context.currentTime);
       gain.gain.setValueAtTime(Math.max(0.0002, gain.gain.value), context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.4);
-      source.stop(context.currentTime + 1.5);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.8);
+      source.stop(context.currentTime + 0.9);
     } catch (error) { try { source.stop(); } catch (e) { /* egal */ } }
   }
 
-  function win() {
+  function startMusic(name) {
+    musicWanted = name || "intro";
+    playMusic();
+  }
+
+  function stopMusic() {
+    musicWanted = null;
+    fadeOutMusic();
+  }
+
+  /* Einmal-Effekte; solange die Datei noch lädt, wird sie nachgeholt */
+  const pendingOnce = {};
+  function playOnce(name, volume, fallback) {
     if (!ensureContext()) return;
-    if (playBuffer("win", 0.9)) return;
+    if (playBuffer(name, volume)) return;
+    if (loading[name]) { pendingOnce[name] = volume; return; }
+    fallback();
+  }
+
+  function win() { playOnce("win", 0.9, winSynth); }
+  function winSynth() {
+    if (!ensureContext()) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach(function (frequency, index) {
       tone(frequency, index * 0.1, 0.26, "triangle", 0.24);
@@ -161,7 +180,8 @@
     tone(783.99, 0.42, 0.55, "triangle", 0.08);
   }
 
-  function lose() {
+  function lose() { playOnce("fail", 0.9, loseSynth); }
+  function loseSynth() {
     if (!ensureContext()) return;
     const notes = [311.13, 293.66, 277.18, 233.08];
     notes.forEach(function (frequency, index) {
@@ -185,9 +205,9 @@
 
   /* Tiefes, synthetisches „Ho-ho-ho": Sägezahn-Stimme durch zwei Formant-Filter (Vokal „o"),
      leichtes Vibrato und ein Hauch Rauschen für das „h". */
-  function hohoho() {
+  function hohoho() { playOnce("hohoho", 1, hohohoSynth); }
+  function hohohoSynth() {
     if (!ensureContext()) return;
-    if (playBuffer("hohoho", 1)) return;
     const base = context.currentTime + 0.02;
     const pitches = [132, 118, 100];
     pitches.forEach(function (f0, index) {

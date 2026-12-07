@@ -1,7 +1,7 @@
 /* Offline-Cache. Die App benötigt zur Laufzeit keine Netzwerkverbindung. */
 "use strict";
 
-const CACHE_NAME = "weihnachtsabend-v12";
+const CACHE_NAME = "weihnachtsabend-v13";
 const ASSETS = [
   "./",
   "./index.html",
@@ -18,7 +18,9 @@ const ASSETS = [
   "./assets/icon-512.png",
   "./assets/audio/intro.mp3",
   "./assets/audio/win.mp3",
-  "./assets/audio/hohoho.mp3"
+  "./assets/audio/hohoho.mp3",
+  "./assets/audio/question.mp3",
+  "./assets/audio/fail.mp3"
 ];
 
 self.addEventListener("install", function (event) {

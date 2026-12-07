@@ -162,7 +162,10 @@
     }
     if (window.FX && target) window.FX.onView(target.id, game);
     if (Sounds) {
-      if (id === "viewSetup" && (TV_MODE || !tvPresenting())) Sounds.startMusic();
+      const quiet = !TV_MODE && tvPresenting();
+      if (quiet) Sounds.stopMusic();
+      else if (id === "viewSetup") Sounds.startMusic("intro");
+      else if (id === "viewQuestion") Sounds.startMusic("question");
       else Sounds.stopMusic();
     }
     pushTv();
@@ -1229,6 +1232,7 @@
 
     // Browser erlauben Audio erst nach einer Nutzergeste. Der erste Tipp
     // entsperrt die Sound-Engine; danach spielen alle Effekte sofort.
+    if (Sounds && Sounds.preload) Sounds.preload();
     window.addEventListener("pointerdown", function unlockAudio() {
       if (Sounds) Sounds.unlock();
     }, { passive: true });
