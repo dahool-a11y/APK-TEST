@@ -161,6 +161,10 @@
       target.scrollTop = 0;
     }
     if (window.FX && target) window.FX.onView(target.id, game);
+    if (Sounds) {
+      if (id === "viewSetup" && (TV_MODE || !tvPresenting())) Sounds.startMusic();
+      else Sounds.stopMusic();
+    }
     pushTv();
   }
 

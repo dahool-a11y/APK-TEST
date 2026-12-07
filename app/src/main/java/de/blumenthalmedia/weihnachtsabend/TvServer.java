@@ -283,6 +283,8 @@ final class TvServer {
         if (lower.endsWith(".webmanifest") || lower.endsWith(".json")) return "application/manifest+json";
         if (lower.endsWith(".svg")) return "image/svg+xml";
         if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
         return "application/octet-stream";
     }
 

@@ -71,8 +71,86 @@
     oscillator.stop(start + duration + 0.05);
   }
 
+  /* ---------- Echte Audio-Dateien (mit synthetischem Ersatz, falls Laden fehlschlägt) ---------- */
+  const buffers = {};
+  const loading = {};
+  const FILES = { win: "assets/audio/win.mp3", hohoho: "assets/audio/hohoho.mp3", intro: "assets/audio/intro.mp3" };
+
+  function loadBuffer(name) {
+    if (buffers[name] || loading[name] || !context || typeof fetch !== "function") return;
+    loading[name] = true;
+    fetch(FILES[name])
+      .then(function (response) { if (!response.ok) throw new Error("HTTP " + response.status); return response.arrayBuffer(); })
+      .then(function (data) {
+        return new Promise(function (resolve, reject) { context.decodeAudioData(data, resolve, reject); });
+      })
+      .then(function (buffer) {
+        buffers[name] = buffer;
+        if (name === "intro" && musicWanted) playMusic();
+      })
+      .catch(function () { loading[name] = false; });
+  }
+
+  function preload() {
+    if (!ensureContext()) return;
+    Object.keys(FILES).forEach(loadBuffer);
+  }
+
+  function playBuffer(name, volume) {
+    if (!buffers[name] || !context || !master) return false;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffers[name];
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(master);
+    source.start();
+    return true;
+  }
+
+  /* Intro-Musik: läuft in Schleife, solange der Startbildschirm offen ist */
+  let musicWanted = false;
+  let musicSource = null;
+  let musicGain = null;
+
+  function playMusic() {
+    if (!musicWanted || musicSource) return;
+    if (!ensureContext()) return;
+    if (!buffers.intro) { loadBuffer("intro"); return; }
+    musicSource = context.createBufferSource();
+    musicGain = context.createGain();
+    musicSource.buffer = buffers.intro;
+    musicSource.loop = true;
+    musicGain.gain.setValueAtTime(0.0001, context.currentTime);
+    musicGain.gain.exponentialRampToValueAtTime(0.55, context.currentTime + 1.2);
+    musicSource.connect(musicGain);
+    musicGain.connect(master);
+    musicSource.start();
+  }
+
+  function startMusic() {
+    musicWanted = true;
+    playMusic();
+  }
+
+  function stopMusic() {
+    musicWanted = false;
+    if (!musicSource || !context) { musicSource = null; return; }
+    const source = musicSource;
+    const gain = musicGain;
+    musicSource = null;
+    musicGain = null;
+    try {
+      gain.gain.cancelScheduledValues(context.currentTime);
+      gain.gain.setValueAtTime(Math.max(0.0002, gain.gain.value), context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.4);
+      source.stop(context.currentTime + 1.5);
+    } catch (error) { try { source.stop(); } catch (e) { /* egal */ } }
+  }
+
   function win() {
     if (!ensureContext()) return;
+    if (playBuffer("win", 0.9)) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach(function (frequency, index) {
       tone(frequency, index * 0.1, 0.26, "triangle", 0.24);
@@ -109,6 +187,7 @@
      leichtes Vibrato und ein Hauch Rauschen für das „h". */
   function hohoho() {
     if (!ensureContext()) return;
+    if (playBuffer("hohoho", 1)) return;
     const base = context.currentTime + 0.02;
     const pitches = [132, 118, 100];
     pitches.forEach(function (f0, index) {
@@ -171,7 +250,10 @@
   }
 
   root.ChristmasSounds = Object.freeze({
-    unlock: ensureContext,
+    unlock: function () { const c = ensureContext(); if (c) { preload(); playMusic(); } return c; },
+    startMusic: startMusic,
+    stopMusic: stopMusic,
+    preload: preload,
     win: win,
     lose: lose,
     tick: tick,
