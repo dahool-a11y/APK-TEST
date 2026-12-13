@@ -1,8 +1,12 @@
 package com.blumenthal.irlcam.chat
 
+/** Ein Twitch-Emote im Text: Positionen zählen in Unicode-Zeichen (Code Points), beide inklusive. */
+data class Emote(val id: String, val start: Int, val end: Int)
+
 data class ChatMessage(val id: String, val user: String, val name: String, val text: String, val color: String,
     /** Hinweis der App (z. B. Alert), kein echter Chat: wird nicht vorgelesen und nicht ins Stream-Overlay gezeichnet. */
-    val system: Boolean = false
+    val system: Boolean = false,
+    val emotes: List<Emote> = emptyList()
 )
 
 data class IrcLine(
@@ -66,13 +70,33 @@ object IrcParser {
         if (line.command != "PRIVMSG" || line.params.size < 2) return null
         val user = line.prefix.substringBefore('!')
         var text = line.params[1]
-        if (text.startsWith("\u0001ACTION ")) text = text.removePrefix("\u0001ACTION ").removeSuffix("\u0001")
+        var shift = 0
+        if (text.startsWith("\u0001ACTION ")) {
+            text = text.removePrefix("\u0001ACTION ").removeSuffix("\u0001")
+            shift = 8 // die Emote-Positionen zählen ab dem Anfang der Rohnachricht
+        }
         return ChatMessage(
             id = line.tags["id"].orEmpty(),
             user = user,
             name = line.tags["display-name"].orEmpty().ifEmpty { user },
             text = text,
-            color = line.tags["color"].orEmpty()
+            color = line.tags["color"].orEmpty(),
+            emotes = parseEmotes(line.tags["emotes"].orEmpty(), shift)
         )
+    }
+
+    /** Format: "25:0-4,12-16/1902:6-10" (Emote-ID:von-bis,…/nächste ID …) */
+    fun parseEmotes(value: String, shift: Int = 0): List<Emote> {
+        if (value.isEmpty()) return emptyList()
+        val result = ArrayList<Emote>()
+        for (part in value.split('/')) {
+            val id = part.substringBefore(':')
+            for (range in part.substringAfter(':', "").split(',')) {
+                val from = range.substringBefore('-').toIntOrNull() ?: continue
+                val to = range.substringAfter('-', "").toIntOrNull() ?: continue
+                if (id.isNotEmpty() && from - shift >= 0 && to >= from) result.add(Emote(id, from - shift, to - shift))
+            }
+        }
+        return result.sortedBy { it.start }
     }
 }

@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
@@ -28,6 +29,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.blumenthal.irlcam.chat.Emotes
+import android.text.style.ImageSpan
+import android.graphics.drawable.BitmapDrawable
 import com.blumenthal.irlcam.dji.DjiDeviceState
 
 class MainActivity : Activity() {
@@ -297,6 +301,8 @@ class MainActivity : Activity() {
         if (view.text.toString() != text) view.text = text
     }
 
+    private val emoteRefresh = Runnable { refreshChat() }
+
     private fun refreshChat() {
         val text = SpannableStringBuilder(Engine.chatStatus)
         text.setSpan(ForegroundColorSpan(MUTED), 0, text.length, 0)
@@ -313,7 +319,20 @@ class MainActivity : Activity() {
             val color = runCatching { Color.parseColor(message.color) }.getOrDefault(Color.rgb(169, 112, 255))
             text.setSpan(ForegroundColorSpan(color), start, text.length, 0)
             text.setSpan(StyleSpan(Typeface.BOLD), start, text.length, 0)
-            text.append(": ").append(message.text)
+            text.append(": ")
+            val bodyStart = text.length
+            text.append(message.text)
+            val size = (chatText.textSize * 1.4f).toInt()
+            for (emote in message.emotes) {
+                val image = Emotes.get(emote.id) ?: continue
+                runCatching {
+                    val from = bodyStart + message.text.offsetByCodePoints(0, emote.start)
+                    val to = bodyStart + message.text.offsetByCodePoints(0, emote.end + 1)
+                    val drawable = BitmapDrawable(resources, image)
+                    drawable.setBounds(0, 0, size * image.width / image.height, size)
+                    text.setSpan(ImageSpan(drawable, ImageSpan.ALIGN_BOTTOM), from, to, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
         }
         // Nur mitscrollen, wenn man nicht gerade ältere Nachrichten liest
         val atBottom = chatScroll.scrollY + chatScroll.height >= chatText.height - dp(40)
@@ -327,6 +346,11 @@ class MainActivity : Activity() {
         Engine.keepAlive()
         Engine.onChange = ::refresh
         Engine.onChatChange = ::refreshChat
+        // Fertig geladene Emotes: Chat neu zeichnen (gebündelt, nicht bei jedem einzelnen)
+        Emotes.onLoaded = {
+            handler.removeCallbacks(emoteRefresh)
+            handler.postDelayed(emoteRefresh, 250)
+        }
         Engine.applySettings()
         handler.post(ticker)
         refreshChat()
@@ -336,6 +360,8 @@ class MainActivity : Activity() {
         handler.removeCallbacks(ticker)
         Engine.onChange = null
         Engine.onChatChange = null
+        Emotes.onLoaded = null
+        handler.removeCallbacks(emoteRefresh)
         super.onPause()
     }
 

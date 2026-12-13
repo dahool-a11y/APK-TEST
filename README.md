@@ -46,7 +46,7 @@ Der Stream-Key und die Passwörter liegen unverschlüsselt im privaten Speicher 
 - Der Balken oben rechts zeigt den Pegel des Kameratons.
 - Mikrofon-Symbol: grau = Ton geht in den Stream, rot = stumm.
 - Lautsprecher-Symbol: grau = aus, grün = Kameraton wird am Handy abgespielt (nur mit Kopfhörer).
-- "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen.
+- "TTS" liest neue Chatnachrichten vor. Grüne Knöpfe = eingeschaltet. Befehle (!…) und bekannte Bots werden übersprungen. Twitch-Emotes erscheinen im Chat als Bilder (nur die Standard-Emotes von Twitch, keine 7TV/BTTV) und werden nicht vorgelesen. Unter Setup → Chat kannst du die Sprachausgabe und die Stimme wählen (z. B. Samsung statt Google); beim Antippen einer Stimme hörst du eine Probe.
 - Updates: Setup → "Nach Update suchen". Die App prüft nie von selbst und installiert nicht während eines Streams. Beim ersten Mal muss die Installation für IRL Cam erlaubt werden.
 
 ## Hochkant

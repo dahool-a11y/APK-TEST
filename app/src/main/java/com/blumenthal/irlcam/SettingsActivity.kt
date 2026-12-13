@@ -20,6 +20,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -122,6 +124,8 @@ class SettingsActivity : Activity() {
             })
         }
 
+        add(label(voiceSummary(), 13f, Color.WHITE), 14)
+        add(button("Sprachausgabe und Stimme wählen") { chooseEngine() }, 10)
         check("ttsNames", "Beim Vorlesen den Namen nennen", true)
         add(label("TTS (Chat vorlesen) schaltest du auf dem Hauptbildschirm ein. Mit Kopfhörer, sonst hört es die Kamera mit.", 12f, Color.LTGRAY))
 
@@ -572,6 +576,77 @@ class SettingsActivity : Activity() {
     override fun onDestroy() {
         loginRun++
         super.onDestroy()
+    }
+
+    // ---------- Sprachausgabe (TTS) ----------
+
+    private fun voiceSummary(): String {
+        val engine = settings.ttsEngine
+        val voice = settings.ttsVoice
+        return "Stimme: " + (if (engine.isEmpty()) "Standard des Handys" else engine) + if (voice.isNotEmpty()) " · $voice" else ""
+    }
+
+    /** Schritt 1: Welche Sprachausgabe (z. B. Samsung oder Google)? */
+    private fun chooseEngine() {
+        var probe: TextToSpeech? = null
+        probe = TextToSpeech(this) { status ->
+            val engines = if (status == TextToSpeech.SUCCESS) probe?.engines.orEmpty() else emptyList()
+            runCatching { probe?.shutdown() }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (engines.isEmpty()) return@runOnUiThread toast("Keine Sprachausgabe gefunden")
+                val names = listOf("Standard des Handys") + engines.map { it.label }
+                val packages = listOf("") + engines.map { it.name }
+                AlertDialog.Builder(this)
+                    .setTitle("Sprachausgabe")
+                    .setItems(names.toTypedArray()) { _, which -> chooseVoice(packages[which], names[which]) }
+                    .setNegativeButton("Abbrechen", null)
+                    .show()
+            }
+        }
+    }
+
+    /** Schritt 2: Welche Stimme dieser Sprachausgabe? Beim Antippen gibt es eine Hörprobe. */
+    private fun chooseVoice(engine: String, engineName: String) {
+        var sample: TextToSpeech? = null
+        sample = TextToSpeech(this, { status ->
+            val voices: List<Voice> = if (status == TextToSpeech.SUCCESS) {
+                runCatching { sample?.voices.orEmpty().filter { it.locale.language == "de" }.sortedBy { it.name } }.getOrDefault(emptyList())
+            } else emptyList()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (status != TextToSpeech.SUCCESS) {
+                    runCatching { sample?.shutdown() }
+                    return@runOnUiThread toast("Diese Sprachausgabe lässt sich nicht starten")
+                }
+                val labels = listOf("Standardstimme von $engineName") + voices.map {
+                    it.name + if (it.isNetworkConnectionRequired) " (online)" else ""
+                }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Stimme")
+                    .setItems(labels.toTypedArray(), null)
+                    .setNegativeButton("Abbrechen") { _, _ -> runCatching { sample?.shutdown() } }
+                    .setOnCancelListener { runCatching { sample?.shutdown() } }
+                    .create()
+                dialog.setOnDismissListener {
+                    runCatching { sample?.shutdown() }
+                    build()
+                }
+                dialog.show()
+                dialog.listView.setOnItemClickListener { _, _, which, _ ->
+                    val voice = voices.getOrNull(which - 1)
+                    runCatching {
+                        sample?.setLanguage(java.util.Locale.GERMANY)
+                        if (voice != null) sample?.voice = voice
+                        sample?.speak("Hallo, so klingt diese Stimme.", TextToSpeech.QUEUE_FLUSH, null, "probe")
+                    }
+                    // Merken, aber das Fenster offen lassen: man kann weitere Stimmen anhören
+                    settings.prefs.edit().putString("ttsEngine", engine).putString("ttsVoice", voice?.name ?: "").apply()
+                    Engine.reloadSpeaker()
+                    toast("Gewählt: ${voice?.name ?: "Standardstimme"}")
+                }
+            }
+        }, engine.ifEmpty { null })
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()

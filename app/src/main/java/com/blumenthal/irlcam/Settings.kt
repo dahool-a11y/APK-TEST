@@ -49,6 +49,9 @@ class Settings(context: Context) {
     val brbEnabled get() = prefs.getBoolean("brbEnabled", true)
     val brbText get() = string("brbText", "Bin gleich zurück").trim().ifEmpty { "Bin gleich zurück" }
     val batteryWarning get() = prefs.getBoolean("batteryWarning", true)
+    /** Gewählte Sprachausgabe (Paketname) und Stimme; leer = Standard des Handys. */
+    val ttsEngine get() = string("ttsEngine")
+    val ttsVoice get() = string("ttsVoice")
     val batteryLimit get() = (string("batteryLimit", "20").trim().toIntOrNull() ?: 20).coerceIn(5, 50)
     val audioOffsetMs get() = (prefs.getString("audioOffset", "")?.trim()?.toIntOrNull() ?: 0).coerceIn(-500, 1000)
     val showDiagnostics get() = prefs.getBoolean("diagnostics", false)

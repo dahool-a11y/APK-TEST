@@ -197,6 +197,13 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     private var speaker: ChatSpeaker? = null
 
+    /** Nach einem Wechsel der Stimme in den Einstellungen: neue Sprachausgabe aufbauen. */
+    fun reloadSpeaker() {
+        speaker?.shutdown()
+        speaker = null
+        if (speaking) speaker = ChatSpeaker(app, settings.ttsEngine, settings.ttsVoice)
+    }
+
     var speaking: Boolean
         get() = settings.prefs.getBoolean("ttsEnabled", false)
         set(value) {
@@ -207,7 +214,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
 
     private fun updateSpeaker() {
         if (speaking) {
-            if (speaker == null) speaker = ChatSpeaker(app)
+            if (speaker == null) speaker = ChatSpeaker(app, settings.ttsEngine, settings.ttsVoice)
             speaker?.problem?.let { report(it) }
         } else {
             speaker?.stop()
@@ -228,6 +235,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     fun init(context: Context) {
         if (initialized) return
         app = context.applicationContext
+        com.blumenthal.irlcam.chat.Emotes.init(app.cacheDir)
         settings = Settings(app)
         auth = TwitchAuth(settings.prefs)
         overlay = OverlayRenderer(settings)
@@ -1124,7 +1132,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private fun speakAnnouncement(text: String, tries: Int) {
-        val voice = speaker ?: ChatSpeaker(app).also { speaker = it }
+        val voice = speaker ?: ChatSpeaker(app, settings.ttsEngine, settings.ttsVoice).also { speaker = it }
         if (!voice.announce(text) && tries > 0) main.postDelayed({ speakAnnouncement(text, tries - 1) }, 1_000)
     }
 

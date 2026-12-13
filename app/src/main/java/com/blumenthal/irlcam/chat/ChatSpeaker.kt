@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Liest Chatnachrichten mit der Sprachausgabe des Handys vor. */
-class ChatSpeaker(context: Context) {
+class ChatSpeaker(context: Context, engine: String = "", private val voiceName: String = "") {
     private val pending = AtomicInteger()
     private var ready = false
     private var counter = 0
@@ -16,15 +16,18 @@ class ChatSpeaker(context: Context) {
         private set
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
+        tts = TextToSpeech(context.applicationContext, { status ->
             if (status != TextToSpeech.SUCCESS) {
-                problem = "Sprachausgabe nicht verfügbar"
+                problem = if (engine.isEmpty()) "Sprachausgabe nicht verfügbar" else "Gewählte Sprachausgabe nicht verfügbar (Einstellungen)"
             } else if (tts.setLanguage(Locale.GERMANY) < TextToSpeech.LANG_AVAILABLE) {
                 problem = "Deutsche Stimme fehlt (Handy-Einstellungen: Text-in-Sprache)"
             } else {
+                if (voiceName.isNotEmpty()) {
+                    runCatching { tts.voices?.firstOrNull { it.name == voiceName }?.let { tts.voice = it } }
+                }
                 ready = true
             }
-        }
+        }, engine.ifEmpty { null })
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) {
@@ -62,5 +65,11 @@ class ChatSpeaker(context: Context) {
     fun stop() {
         tts.stop()
         pending.set(0)
+    }
+
+    /** Gibt die Sprachausgabe frei (vor dem Wechsel der Stimme). */
+    fun shutdown() {
+        runCatching { tts.stop() }
+        runCatching { tts.shutdown() }
     }
 }
