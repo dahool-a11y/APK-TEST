@@ -511,6 +511,9 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private const val BRB_BITRATE = 150_000
+    private const val SEND_ITEMS_PER_SEC = 77 // ca. 30 Bilder + 47 Tonpakete pro Sekunde
+    private const val FLUSH_SECONDS = 3
+    private const val MIN_CAP_BITRATE = 900_000
     private const val BRB_PROBE_BITRATE = 700_000
     private const val BRB_FIRST_WAIT = 20_000L
     private const val BRB_MAX_WAIT = 120_000L
@@ -896,6 +899,92 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     private var brbWaitMs = BRB_FIRST_WAIT
     private var probeUntil = 0L
     private var congestionSecs = 0
+
+    // Sendepuffer-Überwachung (Ton/Bild bleiben synchron, auch wenn das Netz schwankt)
+    private var bitrateCap = 0
+    private var lastFlushAt = 0L
+    private var lastSendLogAt = 0L
+    private var prevSentV = 0L
+    private var prevSentA = 0L
+    private var prevDropV = 0L
+    private var prevDropA = 0L
+    private var sendStatsMissing = false
+
+    /** Ruft eine Zahl-Abfrage des Sendeclients auf. Per Reflection, damit eine fehlende Methode nie den Stream stört. */
+    private fun clientNumber(name: String): Long? {
+        return try {
+            val client = stream.getStreamClient()
+            val method = client.javaClass.methods.firstOrNull { it.name == name && it.parameterCount == 0 }
+            if (method == null) {
+                null
+            } else {
+                method.isAccessible = true
+                (method.invoke(client) as? Number)?.toLong()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Verwirft alles, was noch im Sendepuffer liegt (Ton und Bild zusammen) und fordert ein neues Keyframe an. */
+    private fun flushSendQueue(reason: String) {
+        lastFlushAt = SystemClock.elapsedRealtime()
+        val cleared = runCatching {
+            val client = stream.getStreamClient()
+            val method = client.javaClass.methods.firstOrNull { it.name == "clearCache" && it.parameterCount == 0 }
+            method?.isAccessible = true
+            method?.invoke(client)
+            method != null
+        }.getOrDefault(false)
+        runCatching {
+            val method = stream.javaClass.methods.firstOrNull { it.name == "requestKeyframe" && it.parameterCount == 0 }
+            method?.isAccessible = true
+            method?.invoke(stream)
+        }
+        EventLog.add("Sendepuffer geleert ($reason)" + if (cleared) "" else " – clearCache nicht verfügbar")
+    }
+
+    private fun watchSendQueue(now: Long) {
+        val items = clientNumber("getItemsInCache")
+        if (items == null) {
+            if (!sendStatsMissing) {
+                sendStatsMissing = true
+                EventLog.add("Sendepuffer-Messung nicht verfügbar")
+            }
+            return
+        }
+        val capacity = clientNumber("getCacheSize") ?: Long.MAX_VALUE
+        val seconds = items.toFloat() / SEND_ITEMS_PER_SEC
+        // Stau-Schutz: Liegen mehrere Sekunden im Puffer, kommt Bild und Ton beim Zuschauer zu spät oder
+        // auseinandergerissen an. Alles alte verwerfen, neu mit Keyframe beginnen, Bitrate-Obergrenze senken.
+        val limit = minOf(FLUSH_SECONDS * SEND_ITEMS_PER_SEC.toLong(), capacity * 7 / 10)
+        if (brb == Brb.NONE && items >= limit && now - lastFlushAt > 15_000) {
+            flushSendQueue("Stau ${"%.1f".format(seconds)} s")
+            val cap = if (bitrateCap == 0) settings.bitrateKbps * 1000 else bitrateCap
+            bitrateCap = maxOf(MIN_CAP_BITRATE, cap * 85 / 100)
+            adapter.setMaxBitrate(bitrateCap + AUDIO_BITRATE)
+            EventLog.add("Bitrate-Obergrenze gesenkt auf ${bitrateCap / 1000} kbit/s")
+        } else if (bitrateCap != 0 && now - lastFlushAt > 300_000) {
+            // 5 Minuten ohne Stau: Obergrenze langsam wieder anheben
+            bitrateCap = minOf(settings.bitrateKbps * 1000, bitrateCap * 110 / 100)
+            adapter.setMaxBitrate(bitrateCap + AUDIO_BITRATE)
+            lastFlushAt = now - 240_000
+            if (bitrateCap >= settings.bitrateKbps * 1000) bitrateCap = 0
+        }
+        if (now - lastSendLogAt >= 30_000) {
+            lastSendLogAt = now
+            val sentV = clientNumber("getSentVideoFrames") ?: 0
+            val sentA = clientNumber("getSentAudioFrames") ?: 0
+            val dropV = clientNumber("getDroppedVideoFrames") ?: 0
+            val dropA = clientNumber("getDroppedAudioFrames") ?: 0
+            EventLog.add(
+                "Senden: Puffer $items Pakete (~${"%.1f".format(seconds)} s) · gesendet Bild ${sentV - prevSentV} Ton ${sentA - prevSentA}" +
+                    " · verworfen Bild ${dropV - prevDropV} Ton ${dropA - prevDropA} (30 s)" +
+                    if (bitrateCap != 0) " · Obergrenze ${bitrateCap / 1000} kbit/s" else ""
+            )
+            prevSentV = sentV; prevSentA = sentA; prevDropV = dropV; prevDropA = dropA
+        }
+    }
     private var connected = false
     private var lastBitrateAt = 0L
     private var stallWarned = false
@@ -924,6 +1013,10 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         congestionSecs = 0
         probeUntil = 0
         brbWaitMs = BRB_FIRST_WAIT
+        bitrateCap = 0
+        lastFlushAt = 0
+        lastSendLogAt = 0
+        prevSentV = 0; prevSentA = 0; prevDropV = 0; prevDropA = 0
         if (brb != Brb.NONE) leaveBrbSilently()
     }
 
@@ -943,6 +1036,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             return
         }
         val now = SystemClock.elapsedRealtime()
+        watchSendQueue(now)
         // 1. Hängt der Upload, obwohl Twitch verbunden scheint?
         if (lastBitrateAt != 0L) {
             val silent = now - lastBitrateAt
@@ -990,6 +1084,8 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         probeUntil = 0
         video.onResumed = { main.post { finishResume() } }
         video.pause(true)
+        // Alles Alte aus dem Sendepuffer werfen, damit das Pausenbild sofort durchkommt
+        flushSendQueue("Pausenbild")
         // Nur noch 1 Bild pro Sekunde und wenig Bitrate: das schafft auch ein sehr schwaches Netz
         runCatching { stream.getGlInterface().setForceRender(true, 1) }
         runCatching { stream.setVideoBitrateOnFly(BRB_BITRATE) }
@@ -1007,6 +1103,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         runCatching { stream.getGlInterface().setForceRender(true, 15) }
         runCatching { stream.setVideoBitrateOnFly(if (brbManual) settings.bitrateKbps * 1000 else BRB_PROBE_BITRATE) }
         video.pause(false)
+        flushSendQueue("Pausenbild beendet")
         if (!brbManual) announceSystem("Netz wird geprüft: Kamerabild kommt zurück", "", tone = false)
         brbManual = false
         changed()
