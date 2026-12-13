@@ -34,13 +34,16 @@ object Emotes {
         return null
     }
 
+    private fun fileName(id: String): String =
+        java.security.MessageDigest.getInstance("MD5").digest(id.toByteArray()).joinToString("") { "%02x".format(it) } + ".img"
+
     private fun load(id: String) {
         var bitmap: Bitmap? = null
         try {
-            val file = File(folder ?: return, "$id.png")
+            val file = File(folder ?: return, fileName(id))
             if (file.exists()) bitmap = BitmapFactory.decodeFile(file.path)
             if (bitmap == null) {
-                val url = URL("https://static-cdn.jtvnw.net/emoticons/v2/$id/static/dark/2.0")
+                val url = URL(if (id.startsWith("http")) id else "https://static-cdn.jtvnw.net/emoticons/v2/$id/static/dark/2.0")
                 val connection = url.openConnection() as HttpURLConnection
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000

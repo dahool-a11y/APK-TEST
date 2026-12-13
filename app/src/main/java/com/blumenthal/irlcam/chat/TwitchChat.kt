@@ -122,7 +122,10 @@ class TwitchChat(
                     onJoined()
                     listener.onStatus("Chat verbunden: #$channel" + if (login == null) " (nur lesen)" else "")
                 }
-                "PRIVMSG" -> IrcParser.toChatMessage(line)?.let(listener::onMessage)
+                "PRIVMSG" -> {
+                    ThirdPartyEmotes.ensure(line.tags["room-id"])
+                    IrcParser.toChatMessage(line)?.let { listener.onMessage(ThirdPartyEmotes.annotate(it)) }
+                }
                 "CLEARMSG" -> listener.onDelete(line.tags["target-msg-id"], null)
                 "CLEARCHAT" -> listener.onDelete(null, line.params.getOrNull(1))
                 "NOTICE" -> listener.onStatus(line.params.lastOrNull().orEmpty())
@@ -146,7 +149,7 @@ class TwitchChat(
             runCatching {
                 send("PRIVMSG #$channel :$clean")
                 // Twitch schickt eigene Nachrichten nicht zurück
-                listener.onMessage(ChatMessage("", me, me, clean, ""))
+                listener.onMessage(ThirdPartyEmotes.annotate(ChatMessage("", me, me, clean, "")))
             }.onFailure { listener.onStatus("Senden fehlgeschlagen") }
         }
     }
