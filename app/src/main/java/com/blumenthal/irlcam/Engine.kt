@@ -578,6 +578,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     fun stopLive(status: String = "offline") {
+        stopTestRecording()
         if (stream.isStreaming) stream.stopStream()
         if (preview == null) stopDummyPreview()
         resetLink()
@@ -598,6 +599,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             if (!live) return@post
             stream.getStreamClient().setReTries(1000)
             EventLog.add("Verbindung zu Twitch steht · ${stampInfo()}")
+            startTestRecording()
             if (liveSince == 0L) liveSince = SystemClock.elapsedRealtime()
             connected = true
             lastBitrateAt = SystemClock.elapsedRealtime()
@@ -959,6 +961,72 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
     }
 
     private var liveStartUs = 0L
+
+    // ---------- Testaufnahme (zur Fehlersuche: Ist die Datei auf dem Handy synchron?) ----------
+
+    private var recordFile: java.io.File? = null
+
+    private fun startTestRecording() {
+        if (recordFile != null || !settings.prefs.getBoolean("recordTest", false)) return
+        try {
+            val dir = app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: app.filesDir
+            val name = "IRLCam-Test-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.GERMANY).format(java.util.Date()) + ".mp4"
+            val file = java.io.File(dir, name)
+            val method = stream.javaClass.methods.firstOrNull {
+                it.name == "startRecord" && it.parameterCount == 2 && it.parameterTypes[0] == String::class.java
+            }
+            if (method == null) return EventLog.add("Testaufnahme nicht verfügbar (startRecord fehlt)")
+            val type = method.parameterTypes[1]
+            val listener = java.lang.reflect.Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, args ->
+                when (m.name) {
+                    "hashCode" -> 0
+                    "equals" -> false
+                    "toString" -> "Aufnahme"
+                    else -> { if (!args.isNullOrEmpty()) EventLog.add("Testaufnahme: ${args[0]}"); null }
+                }
+            }
+            method.invoke(stream, file.path, listener)
+            recordFile = file
+            EventLog.add("Testaufnahme läuft: ${file.name}")
+        } catch (e: Exception) {
+            EventLog.add("Testaufnahme fehlgeschlagen: ${e.cause?.message ?: e.message}")
+        }
+    }
+
+    private fun stopTestRecording() {
+        val file = recordFile ?: return
+        recordFile = null
+        runCatching {
+            stream.javaClass.methods.firstOrNull { it.name == "stopRecord" && it.parameterCount == 0 }?.invoke(stream)
+        }
+        kotlin.concurrent.thread(name = "record-save") {
+            try {
+                Thread.sleep(2000) // Datei wird beim Beenden noch fertig geschrieben
+                if (!file.exists() || file.length() < 1000) return@thread EventLog.add("Testaufnahme leer")
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, file.name)
+                        put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/IRLCam")
+                        put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val resolver = app.contentResolver
+                    val uri = resolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: return@thread EventLog.add("Testaufnahme: Speichern fehlgeschlagen")
+                    resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    values.clear()
+                    values.put(android.provider.MediaStore.Video.Media.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    file.delete()
+                    EventLog.add("Testaufnahme gespeichert: Filme/IRLCam/${file.name}")
+                } else {
+                    EventLog.add("Testaufnahme gespeichert: ${file.path}")
+                }
+            } catch (e: Exception) {
+                EventLog.add("Testaufnahme speichern fehlgeschlagen: ${e.message}")
+            }
+        }
+    }
 
     /** Wo liegen die Nullpunkte von Ton und Bild? Für die Suche nach einem Ton/Bild-Versatz. */
     private fun stampInfo(): String {

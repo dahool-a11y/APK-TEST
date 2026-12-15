@@ -142,6 +142,14 @@ class SettingsActivity : Activity() {
             if (!Engine.toggleManualBrb()) toast("Nur während des Streams") else build()
         }, 10)
 
+        section("Fehlersuche")
+        check("recordTest", "Testaufnahme: während des Streams zusätzlich ein Video auf dem Handy speichern", false)
+        add(label(
+            "Die Datei landet nach dem Beenden unter Filme/IRLCam. Sie zeigt, ob Ton und Bild schon beim Kodieren versetzt sind " +
+                "oder erst auf dem Weg zu Twitch. Sie braucht etwa 1 GB pro Stunde und etwas Akku. Nur zum Testen einschalten.",
+            12f, MUTED
+        ))
+
         section("Akku-Warnung")
         check("batteryWarning", "Warnen, wenn Handy oder Kamera fast leer sind", true)
         field("batteryLimit", "Warnen ab Prozent (5–50)", "20", numeric = true)
