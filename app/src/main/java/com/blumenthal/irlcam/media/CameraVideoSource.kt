@@ -45,6 +45,17 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
     }
     private var worker: Thread? = null
 
+    /** Zeitstempel (µs, Systemuhr), mit dem das Bild in den Stream geht: erstes und letztes seit [resetStamps]. */
+    @Volatile var firstStampUs = 0L
+        private set
+    @Volatile var lastStampUs = 0L
+        private set
+
+    fun resetStamps() {
+        firstStampUs = 0
+        lastStampUs = 0
+    }
+
     /**
      * Die Kamera schickt die Kopfdaten immer wieder (mit den Keyframes). Nur echte
      * Änderungen zählen, sonst gingen jedes Mal alle gepufferten Bilder verloren.
@@ -147,7 +158,10 @@ class CameraVideoSource(private val diagnostics: Diagnostics) : VideoSource() {
                     val index = codec.dequeueInputBuffer(5_000)
                     if (index >= 0) {
                         codec.getInputBuffer(index)!!.apply { clear(); put(frame.data) }
-                        codec.queueInputBuffer(index, 0, frame.data.size, System.nanoTime() / 1000, 0)
+                        val stamp = System.nanoTime() / 1000
+                        codec.queueInputBuffer(index, 0, frame.data.size, stamp, 0)
+                        if (firstStampUs == 0L) firstStampUs = stamp
+                        lastStampUs = stamp
                         needKeyFrame = false
                         pending = null
                         fed++

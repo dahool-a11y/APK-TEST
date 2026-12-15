@@ -123,9 +123,23 @@ class CameraAudioSource : AudioSource() {
 
     private fun nsOf(bytes: Int) = bytes / 4L * 1_000_000_000L / PcmConverter.OUTPUT_RATE
 
+    /** Zeitstempel (µs, Systemuhr), mit dem der Ton in den Stream geht: erster und letzter seit [resetStamps]. */
+    @Volatile var firstStampUs = 0L
+        private set
+    @Volatile var lastStampUs = 0L
+        private set
+
+    fun resetStamps() {
+        firstStampUs = 0
+        lastStampUs = 0
+    }
+
     private fun sendChunk(chunk: ByteArray, size: Int) {
         val target = consumer ?: return
-        target.inputPCMData(Frame(chunk, 0, size, TimeUtils.getCurrentTimeMicro()))
+        val stamp = TimeUtils.getCurrentTimeMicro()
+        if (firstStampUs == 0L) firstStampUs = stamp
+        lastStampUs = stamp
+        target.inputPCMData(Frame(chunk, 0, size, stamp))
         emittedNs += nsOf(size)
     }
 

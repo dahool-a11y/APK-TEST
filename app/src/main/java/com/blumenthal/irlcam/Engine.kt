@@ -562,6 +562,10 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             adapter.setMaxBitrate(settings.bitrateKbps * 1000 + AUDIO_BITRATE)
             stream.getStreamClient().setReTries(1000)
             resetLink()
+            liveStartUs = System.nanoTime() / 1000
+            video.resetStamps()
+            audio.resetStamps()
+            EventLog.add("Stream wird gestartet (${if (srt) "SRT" else "RTMPS"})")
             stream.startStream(if (srt) settings.srtUrl else "rtmps://live.twitch.tv:443/app/${settings.streamKey}$suffix")
             live = true
             liveStatus = "verbinde …"
@@ -593,6 +597,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.post {
             if (!live) return@post
             stream.getStreamClient().setReTries(1000)
+            EventLog.add("Verbindung zu Twitch steht · ${stampInfo()}")
             if (liveSince == 0L) liveSince = SystemClock.elapsedRealtime()
             connected = true
             lastBitrateAt = SystemClock.elapsedRealtime()
@@ -614,6 +619,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         main.post {
             if (!live) return@post
             connected = false
+            if ("rtmp" !in reason.lowercase()) EventLog.add("Verbindung zu Twitch fehlgeschlagen: $reason")
             if (stream.getStreamClient().reTry(5_000, reason, null)) {
                 liveStatus = "verbinde neu …"
                 changed()
@@ -952,6 +958,15 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
         EventLog.add("Sendepuffer geleert ($reason)" + if (cleared) "" else " – clearCache nicht verfügbar")
     }
 
+    private var liveStartUs = 0L
+
+    /** Wo liegen die Nullpunkte von Ton und Bild? Für die Suche nach einem Ton/Bild-Versatz. */
+    private fun stampInfo(): String {
+        fun rel(x: Long) = if (x == 0L) "noch keiner" else "+${(x - liveStartUs) / 1000} ms"
+        val diff = if (audio.lastStampUs != 0L && video.lastStampUs != 0L) "${(audio.lastStampUs - video.lastStampUs) / 1000} ms" else "–"
+        return "Stempel nach Start: erster Ton ${rel(audio.firstStampUs)}, erstes Bild ${rel(video.firstStampUs)} · Ton minus Bild jetzt $diff"
+    }
+
     private fun watchSendQueue(now: Long) {
         val items = clientNumber("getItemsInCache")
         if (items == null) {
@@ -987,7 +1002,7 @@ object Engine : ConnectChecker, DjiDeviceDelegate, RtmpServer.Listener {
             val dropA = clientNumber("getDroppedAudioFrames") ?: 0
             EventLog.add(
                 "Senden: Puffer $items Pakete (~${"%.1f".format(seconds)} s) · gesendet Bild ${sentV - prevSentV} Ton ${sentA - prevSentA}" +
-                    " · verworfen Bild ${dropV - prevDropV} Ton ${dropA - prevDropA} (30 s)" +
+                    " · verworfen Bild ${dropV - prevDropV} Ton ${dropA - prevDropA} (30 s) · ${stampInfo()}" +
                     if (bitrateCap != 0) " · Obergrenze ${bitrateCap / 1000} kbit/s" else ""
             )
             prevSentV = sentV; prevSentA = sentA; prevDropV = dropV; prevDropA = dropA
