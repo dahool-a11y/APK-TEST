@@ -33,6 +33,10 @@ class CameraAudioSource : AudioSource() {
     @Volatile var monitor = false
 
     /** Zusätzliche Verzögerung, damit der Ton zum (später fertigen) Bild passt. */
+    private companion object {
+        const val GAP_NS = 150_000_000L
+    }
+
     @Volatile var shiftMs: () -> Int = { 0 }
 
     // Diagnose für die Oberfläche
@@ -90,6 +94,8 @@ class CameraAudioSource : AudioSource() {
 
     override fun start(getMicrophoneData: GetMicrophoneData) {
         consumer = getMicrophoneData
+        clockStart = 0
+        emittedNs = 0
         ensureWorker()
     }
 
@@ -107,15 +113,66 @@ class CameraAudioSource : AudioSource() {
         worker = thread(name = "audio-decoder", isDaemon = true) { decodeLoop() }
     }
 
-    private fun emit(pcm: ByteArray) {
+    // Tonmenge und Uhr im Gleichschritt: Der AAC-Encoder zählt die gelieferten Proben mit. Fehlt Ton (Kamera-Aussetzer)
+    // oder kommt zu viel (Kamera-Uhr läuft schneller), wandert der Ton sonst Stück für Stück gegen das Bild.
+    private var clockStart = 0L
+    private var emittedNs = 0L
+    private var addedNs = 0L
+    private var droppedNs = 0L
+    private var lastStat = 0L
+
+    private fun nsOf(bytes: Int) = bytes / 4L * 1_000_000_000L / PcmConverter.OUTPUT_RATE
+
+    private fun sendChunk(chunk: ByteArray, size: Int) {
         val target = consumer ?: return
+        target.inputPCMData(Frame(chunk, 0, size, TimeUtils.getCurrentTimeMicro()))
+        emittedNs += nsOf(size)
+    }
+
+    /** Fehlt gegenüber der Uhr Ton, wird Stille eingefügt. */
+    private fun fillGap(now: Long) {
+        if (consumer == null) return
+        if (clockStart == 0L) {
+            clockStart = now
+            emittedNs = 0
+        }
+        val behind = now - clockStart - emittedNs
+        if (behind > 3_000_000_000L) { // z. B. Handy war eingeschlafen: neu beginnen statt Stille zu fluten
+            clockStart = now
+            emittedNs = 0
+            return
+        }
+        if (behind > GAP_NS) {
+            val silence = ByteArray(4096)
+            val before = emittedNs
+            while (now - clockStart - emittedNs > 20_000_000L) sendChunk(silence, silence.size)
+            addedNs += emittedNs - before
+        }
+    }
+
+    private fun emit(pcm: ByteArray) {
+        if (consumer == null) return
+        val now = System.nanoTime()
+        fillGap(now)
+        // Zu viel Ton gegenüber der Uhr (spätes Bündel nach einem Aussetzer): verwerfen
+        if (clockStart != 0L && now - clockStart - emittedNs < -GAP_NS) {
+            droppedNs += nsOf(pcm.size)
+            return
+        }
         var offset = 0
         while (offset < pcm.size) {
             val size = minOf(4096, pcm.size - offset)
             val chunk = if (muted) ByteArray(size) else pcm.copyOfRange(offset, offset + size)
-            target.inputPCMData(Frame(chunk, 0, size, TimeUtils.getCurrentTimeMicro()))
+            sendChunk(chunk, size)
             offset += size
         }
+    }
+
+    private fun logStats(now: Long) {
+        if (lastStat == 0L) lastStat = now
+        if (now - lastStat < 30_000_000_000L) return
+        lastStat = now
+        EventLog.add("Ton-Takt: Stille eingefügt ${addedNs / 1_000_000} ms, zu viel Ton verworfen ${droppedNs / 1_000_000} ms (gesamt seit Start)")
     }
 
     private fun measure(pcm: ByteArray) {
@@ -163,10 +220,6 @@ class CameraAudioSource : AudioSource() {
         var sampleRate = PcmConverter.OUTPUT_RATE
         var channels = 2
         val info = MediaCodec.BufferInfo()
-        var lastAudio = System.nanoTime()
-        var nextSilence = 0L
-        val silence = ByteArray(4096)
-        val silenceStep = 4096L / 4 * 1_000_000_000L / PcmConverter.OUTPUT_RATE
         configChanged = config != null
         var pending: Timed? = null
         while (true) {
@@ -218,19 +271,13 @@ class CameraAudioSource : AudioSource() {
                                 val player = track ?: createTrack().also { track = it }
                                 player.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING)
                             }
-                            lastAudio = System.nanoTime()
                         }
                         out = decoder.dequeueOutputBuffer(info, 0)
                     }
                 }
                 val now = System.nanoTime()
-                if (consumer != null && now - lastAudio > 500_000_000L) {
-                    if (nextSilence < now - 200_000_000L) nextSilence = now
-                    while (nextSilence <= now) {
-                        emit(silence)
-                        nextSilence += silenceStep
-                    }
-                }
+                fillGap(now)
+                logStats(now)
             } catch (e: Exception) {
                 Log.e("CameraAudioSource", "Audio-Fehler", e)
                 error = "Ton-Fehler: ${e.message}"
