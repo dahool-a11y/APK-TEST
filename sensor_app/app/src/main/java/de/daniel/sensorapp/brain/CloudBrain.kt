@@ -10,13 +10,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Sprachmodell über eine OpenAI-kompatible Schnittstelle. Nur Gratis-Angebote:
- * Schlüssel "gsk_..." = Groq (Free Plan), "sk-or-..." = OpenRouter (nur der Gratis-Router).
- * Ohne Schlüssel oder bei Fehlern antwortet das lokale Gehirn.
+ * Kostenloses Cloud-Gehirn mit lokalem Fallback. Kein kostenpflichtiger Anbieter wird aufgerufen.
+ * Persona wird aus den App-Einstellungen gelesen und kann zur Laufzeit geändert werden.
  */
 class CloudBrain(
     private val key: () -> String,
-    private val local: AIProvider = LocalBrain()
+    private val local: AIProvider = LocalBrain(),
+    private val persona: () -> String = { "frech" }
 ) : AIProvider {
     override val name = "cloud"
     override val isFree = true
@@ -25,55 +25,52 @@ class CloudBrain(
 
     override suspend fun respond(userText: String, sensors: SensorState, history: List<String>): AIResponse {
         val k = key().trim()
-        if (k.isEmpty()) return AIResponse(
-            "Für richtige Antworten brauche ich einen Schlüssel. Tipp unten auf Schlüssel.", "curious"
-        )
+        if (k.isEmpty()) return local.respond(userText, sensors, history)
+
         val (url, models) = if (k.startsWith("sk-or-"))
             "https://openrouter.ai/api/v1/chat/completions" to listOf("openrouter/free")
         else
             "https://api.groq.com/openai/v1/chat/completions" to listOf("openai/gpt-oss-20b", "qwen/qwen3.8-27b")
 
         return withContext(Dispatchers.IO) {
-            var problem = "keine Verbindung"
             for (model in models) {
                 try {
                     return@withContext parseReply(request(url, k, model, userText, sensors, history))
                 } catch (e: HttpError) {
-                    problem = when (e.code) {
-                        401, 403 -> "der Schlüssel wird abgelehnt"
-                        429 -> "das Gratis-Kontingent ist gerade aufgebraucht"
-                        else -> "Fehler ${e.code}"
-                    }
                     if (e.code == 401 || e.code == 403) break
-                } catch (e: Exception) {
-                    problem = "keine Verbindung"
+                } catch (_: Exception) {
+                    // Netzwerkfehler: nach dem letzten Modell lokal weitermachen.
                 }
             }
-            AIResponse("Ich erreiche mein Gehirn nicht: $problem.", "sad")
+            local.respond(userText, sensors, history)
         }
+    }
+
+    private fun personaText(): String = when (persona().lowercase()) {
+        "lieb" -> "Du bist ein warmherziger, aufmerksamer kleiner Roboter. Sei freundlich, humorvoll und liebevoll, aber nicht kitschig."
+        "chaotisch" -> "Du bist ein spontaner, leicht chaotischer kleiner Roboter. Sei überraschend, verspielt und schlagfertig, aber bleib verständlich."
+        else -> "Du bist ein kleiner Roboter im Handy: frech, schlagfertig, sarkastisch und manchmal vorlaut, aber herzlich. Du darfst necken und widersprechen, niemals beleidigend oder herabwürdigend werden."
     }
 
     private fun request(
         url: String, key: String, model: String,
         userText: String, s: SensorState, history: List<String>
     ): String {
-        val system = "Du bist ein kleiner Roboter, der in diesem Handy lebt: frech, sarkastisch, " +
-            "aber herzlich. Antworte auf Deutsch, beantworte die Frage wirklich, höchstens drei kurze " +
-            "gesprochene Sätze, keine Listen, keine Emojis. Beginne mit genau einem Stimmungs-Tag: " +
-            "[happy], [curious], [annoyed], [angry], [sad], [scared] oder [love]. " +
-            "Sensoren gerade: Licht ${s.lightLux.toInt()} Lux, Neigung ${s.tiltX.toInt()} Grad, " +
-            "Tempo ${s.speedKmh.toInt()} km/h."
+        val system = personaText() +
+            " Antworte auf Deutsch und gehe konkret auf die letzte Aussage ein. " +
+            "Nutze den Gesprächsverlauf sinnvoll, stelle Rückfragen wenn nötig und erfinde keine Sensorwerte. " +
+            "Höchstens drei kurze gesprochene Sätze, keine Listen und keine Emojis. " +
+            "Beginne mit genau einem Stimmungs-Tag: [happy], [curious], [annoyed], [angry], [sad], [scared] oder [love]. " +
+            "Aktueller Sensorzustand: Licht ${s.lightLux.toInt()} Lux, Neigung ${s.tiltX.toInt()} Grad, " +
+            "Tempo ${s.speedKmh.toInt()} km/h, Lautstärke ${"%.2f".format(s.noiseLevel)}."
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
         history.forEach {
             val mine = it.startsWith("Ich: ")
-            messages.put(
-                JSONObject().put("role", if (mine) "assistant" else "user")
-                    .put("content", it.substringAfter(": "))
-            )
+            messages.put(JSONObject().put("role", if (mine) "assistant" else "user")
+                .put("content", it.substringAfter(": ")))
         }
         messages.put(JSONObject().put("role", "user").put("content", userText))
         val body = JSONObject().put("model", model).put("messages", messages).put("max_tokens", 1000)
-
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
