@@ -32,21 +32,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.daniel.sensorapp.face.Face
 
 class MainActivity : ComponentActivity() {
-
     private val vm: AssistantViewModel by viewModels()
-
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Ohne Berechtigung laufen die übrigen Funktionen weiter */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.RECORD_AUDIO))
-        setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { AssistantScreen(vm) }
-            }
-        }
+        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { AssistantScreen(vm) } } }
     }
 
     override fun onResume() { super.onResume(); vm.start() }
@@ -58,53 +52,41 @@ class MainActivity : ComponentActivity() {
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sensors
-
-    // Hintergrund folgt dem Licht, Gesicht folgt der Neigung, Gesicht wird rot bei Näherung
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val bg = Color(brightness, brightness * 0.95f, brightness)
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(bg)
-            .pointerInteropFilter { ev ->
-                vm.onTouch(
-                    ev.x, ev.y,
-                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
-                    moving = ev.action != MotionEvent.ACTION_DOWN
-                )
-                true
-            }
-            .padding(16.dp),
+        Modifier.fillMaxSize().background(bg).pointerInteropFilter { ev ->
+            vm.onTouch(ev.x, ev.y,
+                down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
+                moving = ev.action != MotionEvent.ACTION_DOWN)
+            true
+        }.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Face(
-            emotion = ui.face.emotion,
-            intensity = ui.face.intensity,
-            talking = ui.talking,
-            lookX = s.tiltX / 45f,
-            lookY = s.tiltY / 45f,
+            emotion = ui.face.emotion, intensity = ui.face.intensity, talking = ui.talking,
+            lookX = s.tiltX / 45f, lookY = s.tiltY / 45f,
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
+        Text(text = ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
+        if (ui.heard.isNotEmpty()) Text("Gehört: ${ui.heard}", fontSize = 14.sp)
 
-        Text(
-            text = ui.face.text,
-            fontSize = 20.sp,
-            modifier = Modifier.padding(8.dp)
-        )
-
-        if (ui.heard.isNotEmpty()) {
-            Text("Gehört: ${ui.heard}", fontSize = 14.sp)
-        }
-
-        Button(
-            onClick = { vm.listen() }
-        ) {
+        Button(onClick = { vm.listen() }) {
             Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
         }
 
+        Text("Mein Charakter", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch").forEach { (id, label) ->
+                TextButton(onClick = { vm.setPersona(id) }) {
+                    Text(if (ui.persona == id) "✓ $label" else label)
+                }
+            }
+        }
+
         var showKey by remember { mutableStateOf(false) }
-        TextButton(onClick = { showKey = true }) { Text("Schlüssel") }
+        TextButton(onClick = { showKey = true }) { Text("API-Schlüssel (optional)") }
         if (showKey) {
             var key by remember { mutableStateOf(vm.apiKey()) }
             AlertDialog(
@@ -112,11 +94,9 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 title = { Text("API-Schlüssel") },
                 text = {
                     OutlinedTextField(
-                        value = key,
-                        onValueChange = { key = it },
+                        value = key, onValueChange = { key = it },
                         label = { Text("Groq (gsk_…) oder OpenRouter (sk-or-…)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
+                        visualTransformation = PasswordVisualTransformation(), singleLine = true
                     )
                 },
                 confirmButton = {
@@ -125,10 +105,8 @@ fun AssistantScreen(vm: AssistantViewModel) {
             )
         }
 
-        Text(
-            "Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
-                .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel),
-            fontSize = 11.sp
-        )
+        Text("Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
+            .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel),
+            fontSize = 11.sp)
     }
 }
