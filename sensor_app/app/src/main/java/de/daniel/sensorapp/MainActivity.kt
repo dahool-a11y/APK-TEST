@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sensors

@@ -12,14 +12,14 @@ import java.util.Locale
 class VoiceOut(context: Context, private val onSpeakingChanged: (Boolean) -> Unit) {
 
     @Volatile private var ready = false
-    private val tts: TextToSpeech
+    private var tts: TextToSpeech? = null
 
     init {
         tts = TextToSpeech(context) { status ->
             ready = status == TextToSpeech.SUCCESS
-            if (ready) tts.language = Locale.GERMAN
+            if (ready) tts?.language = Locale.GERMAN
         }
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = onSpeakingChanged(true)
             override fun onDone(utteranceId: String?) = onSpeakingChanged(false)
             @Deprecated("Deprecated in Java")
@@ -28,14 +28,16 @@ class VoiceOut(context: Context, private val onSpeakingChanged: (Boolean) -> Uni
     }
 
     fun speak(text: String, speed: Float = 1.0f, pitch: Float = 1.0f) {
+        val engine = tts ?: return
         if (!ready) return
-        tts.setSpeechRate(speed)
-        tts.setPitch(pitch)
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text.hashCode().toString())
+        engine.setSpeechRate(speed)
+        engine.setPitch(pitch)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, text.hashCode().toString())
     }
 
     fun shutdown() {
-        tts.stop()
-        tts.shutdown()
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
     }
 }
