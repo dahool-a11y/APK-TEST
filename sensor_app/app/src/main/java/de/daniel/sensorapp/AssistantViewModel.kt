@@ -50,7 +50,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         onListening = { on -> _ui.value = _ui.value.copy(listening = on) }
     )
 
-    fun start() = sensors.start()
+    fun start() {
+        sensors.start()
+        ears.startContinuous()
+    }
 
     fun stop() {
         sensors.stop()
@@ -64,6 +67,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     fun speakText(text: String) = onUserSpoke(text)
 
     private fun onUserSpoke(text: String) {
+        if (_ui.value.talking) return
         _ui.value = _ui.value.copy(heard = text)
         viewModelScope.launch {
             val reply = brain.respond(text, _ui.value.sensors, history.takeLast(10))
