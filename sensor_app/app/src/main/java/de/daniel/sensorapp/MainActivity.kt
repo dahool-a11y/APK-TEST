@@ -54,6 +54,9 @@ fun AssistantScreen(vm: AssistantViewModel) {
     val s = ui.sensors
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val bg = Color(brightness, brightness * 0.95f, brightness)
+    var showSettings by remember { mutableStateOf(false) }
+    var server by remember { mutableStateOf(vm.xiaozhiUrl()) }
+    var token by remember { mutableStateOf(vm.xiaozhiToken()) }
 
     Column(
         Modifier.fillMaxSize().background(bg).pointerInteropFilter { ev ->
@@ -76,6 +79,18 @@ fun AssistantScreen(vm: AssistantViewModel) {
             Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
         }
 
+        Text("XIAOZHI: ${ui.xiaozhiStatus}", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                server = vm.xiaozhiUrl()
+                token = vm.xiaozhiToken()
+                showSettings = true
+            }) { Text("XIAOZHI einrichten") }
+            TextButton(onClick = { vm.connectXiaozhi() }) {
+                Text(if (ui.xiaozhiConnected) "Neu verbinden" else "Verbinden")
+            }
+        }
+
         Text("Mein Charakter", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch").forEach { (id, label) ->
@@ -85,28 +100,38 @@ fun AssistantScreen(vm: AssistantViewModel) {
             }
         }
 
-        var showKey by remember { mutableStateOf(false) }
-        TextButton(onClick = { showKey = true }) { Text("API-Schlüssel (optional)") }
-        if (showKey) {
-            var key by remember { mutableStateOf(vm.apiKey()) }
-            AlertDialog(
-                onDismissRequest = { showKey = false },
-                title = { Text("API-Schlüssel") },
-                text = {
-                    OutlinedTextField(
-                        value = key, onValueChange = { key = it },
-                        label = { Text("Groq (gsk_…) oder OpenRouter (sk-or-…)") },
-                        visualTransformation = PasswordVisualTransformation(), singleLine = true
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { vm.saveApiKey(key); showKey = false }) { Text("Speichern") }
-                }
-            )
-        }
-
         Text("Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
             .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel),
             fontSize = 11.sp)
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("XIAOZHI-Verbindung") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Server-Adresse und Zugangsdaten deines XIAOZHI-kompatiblen Servers.")
+                    OutlinedTextField(
+                        value = server, onValueChange = { server = it },
+                        label = { Text("WebSocket-URL (wss://…)") }, singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = token, onValueChange = { token = it },
+                        label = { Text("Token") },
+                        visualTransformation = PasswordVisualTransformation(), singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.connectXiaozhi(server, token)
+                    showSettings = false
+                }) { Text("Speichern und verbinden") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Abbrechen") }
+            }
+        )
     }
 }
