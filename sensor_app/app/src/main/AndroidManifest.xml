@@ -6,13 +6,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
-    <!-- Für Spracherkennung und Sprachausgabe (Android-Dienste) -->
+    <!-- SpeechRecognizer remains the input recognizer; output audio comes from XIAOZHI. -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
