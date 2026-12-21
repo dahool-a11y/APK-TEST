@@ -3,14 +3,18 @@ package de.daniel.sensorapp
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.daniel.sensorapp.brain.AIProvider
 import de.daniel.sensorapp.brain.AIResponse
 import de.daniel.sensorapp.brain.LocalBrain
-import de.daniel.sensorapp.brain.SensorEvent
+import de.daniel.sensorapp.brain.EmotionEngine
 import de.daniel.sensorapp.voice.VoiceIn
 import de.daniel.sensorapp.voice.VoiceOut
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,10 +42,15 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     private val brain: AIProvider = LocalBrain()
     private val history = mutableListOf<String>()
 
+    private val emotions = EmotionEngine()
+    private var ticker: Job? = null
+
     private val sensors = SensorHub(
         app,
-        onState = { s -> _ui.value = _ui.value.copy(sensors = s) },
-        onEvent = { ev -> onSensorEvent(ev) }
+        onState = { s ->
+            _ui.value = _ui.value.copy(sensors = s)
+            feel()
+        }
     )
 
     private val ears = VoiceIn(
@@ -61,14 +70,32 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     fun start() {
         sensors.start()
         ears.startContinuous()
+        ticker?.cancel()
+        // Regelmäßig prüfen, damit anhaltende Zustände weiter eskalieren
+        ticker = viewModelScope.launch {
+            while (isActive) {
+                feel()
+                delay(500)
+            }
+        }
     }
 
     fun stop() {
+        ticker?.cancel()
         sensors.stop()
         ears.stop()
     }
 
-    fun onTouch(x: Float, y: Float, down: Boolean) = sensors.setTouch(x, y, down)
+    fun onTouch(x: Float, y: Float, down: Boolean, moving: Boolean) {
+        sensors.setTouch(x, y, down)
+        emotions.touch(x, y, down, moving, now())?.let { if (!_ui.value.talking) present(it) }
+    }
+
+    private fun now() = SystemClock.elapsedRealtime()
+
+    private fun feel() {
+        emotions.update(_ui.value.sensors, now(), busy = _ui.value.talking)?.let { present(it) }
+    }
 
     fun listen() = ears.listenOnce()
 
@@ -77,23 +104,19 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.talking || text.trim().split(" ").size < 2) return
         _ui.value = _ui.value.copy(heard = text)
         viewModelScope.launch {
-            val reply = brain.respond(text, _ui.value.sensors, history.takeLast(10))
+            val reply = emotions.hear(text, now())
+                ?: brain.respond(text, _ui.value.sensors, history.takeLast(10))
             history += "Du: $text"
             history += "Ich: ${reply.text}"
             present(reply)
         }
     }
 
-    private fun onSensorEvent(event: SensorEvent) {
-        if (_ui.value.talking) return
-        val reply = brain.reactTo(event, _ui.value.sensors) ?: return
-        present(reply)
-    }
-
     /** Gesicht zeigt die Emotion, Stimme spricht den Text. */
     private fun present(reply: AIResponse) {
         _ui.value = _ui.value.copy(face = reply)
-        voice.speak(reply.text, speed = 1.0f, pitch = 1.0f)
+        // Sofort als sprechend markieren, damit nichts dazwischenfunkt
+        voice.speak(reply.text, speed = reply.speed, pitch = reply.pitch)
     }
 
     override fun onCleared() {

@@ -30,7 +30,7 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+          gradle testDebugUnitTest assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
 
       - name: Report build errors
         if: failure()

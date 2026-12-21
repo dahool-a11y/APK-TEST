@@ -61,7 +61,11 @@ fun AssistantScreen(vm: AssistantViewModel) {
             .fillMaxSize()
             .background(bg)
             .pointerInteropFilter { ev ->
-                vm.onTouch(ev.x, ev.y, ev.action != MotionEvent.ACTION_UP)
+                vm.onTouch(
+                    ev.x, ev.y,
+                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
+                    moving = ev.action != MotionEvent.ACTION_DOWN
+                )
                 true
             }
             .padding(16.dp),
@@ -97,7 +101,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
 
         Text(
             "Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
-                .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux, s.noiseLevel),
+                .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel),
             fontSize = 11.sp
         )
     }

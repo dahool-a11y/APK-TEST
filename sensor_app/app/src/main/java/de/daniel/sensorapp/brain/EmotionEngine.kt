@@ -1,0 +1,203 @@
+package de.daniel.sensorapp.brain
+
+import de.daniel.sensorapp.SensorState
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.random.Random
+
+enum class Stimulus { SHAKE, TILT, DARK, BRIGHT, NEAR, LOUD, SPIN, FAST, ALTITUDE, STROKE, POKE, BORED }
+
+/** Stimmung mit Gedächtnis, jeweils 0..1. */
+data class Mood(val anger: Float = 0f, val fear: Float = 0f, val affection: Float = 0f)
+
+/**
+ * Emotionssystem ohne Android-Abhängigkeit. Jeder Reiz hat eine eigene "Hitze", die bei
+ * Wiederholung oder Dauer steigt und langsam abklingt. Liefert nur Daten (AIResponse).
+ */
+class EmotionEngine(private val random: Random = Random.Default) {
+
+    var mood = Mood()
+        private set
+
+    private val heat = mutableMapOf<Stimulus, Float>()
+    private val heatTime = mutableMapOf<Stimulus, Long>()
+    private val since = mutableMapOf<Stimulus, Long>()      // aktive Zustände
+    private val lastFired = mutableMapOf<Stimulus, Long>()
+    private val lastLine = mutableMapOf<String, String>()
+    private var moodTime = 0L
+    private var lastSpoke = -100_000L
+    private var lastActivity = -1L
+    private var pressureRef = 0f
+    private var touchX = 0f
+    private var touchY = 0f
+    private var path = 0f
+    private var stroke = 0f
+    private val taps = mutableListOf<Long>()
+
+    /** Regelmäßig mit dem Sensorzustand aufrufen. busy = App spricht gerade (zählt, sagt aber nichts). */
+    fun update(s: SensorState, now: Long, busy: Boolean = false): AIResponse? {
+        if (lastActivity < 0) lastActivity = now
+        decayMood(now)
+        val fired = mutableListOf<Pair<Stimulus, Boolean>>()   // Reiz, hält noch an
+
+        fun condition(st: Stimulus, on: Boolean, repeatMs: Long, strength: Float, cooldown: Long) {
+            if (!on) { since.remove(st); return }
+            val started = since[st]
+            val last = lastFired[st] ?: -100_000L
+            if (started == null) {
+                since[st] = now
+                if (now - last >= cooldown) { fire(st, strength, now); fired += st to false }
+            } else if (now - last >= repeatMs) {
+                fire(st, strength, now); fired += st to true
+            }
+        }
+
+        condition(Stimulus.SHAKE, s.shakeLevel > 0.55f, 3000, 0.6f + s.shakeLevel, 2000)
+        condition(Stimulus.SPIN, s.rotation > 3.5f, 4000, 1f, 4000)
+        condition(Stimulus.TILT, abs(s.tiltX) > 35f, 8000, 0.6f + abs(s.tiltX) / 90f, 4000)
+        condition(Stimulus.DARK, s.lightLux in 0f..9f, 12000, 1f, 5000)
+        condition(Stimulus.BRIGHT, s.lightLux > 5000f, 12000, 1f, 5000)
+        condition(Stimulus.NEAR, s.proximityNear, 9000, 1f, 4000)
+        condition(Stimulus.LOUD, s.noiseLevel > 0.85f, 5000, 0.4f + s.noiseLevel, 4000)
+        condition(Stimulus.FAST, s.speedKmh > 30f, 30000, 0.5f + s.speedKmh / 100f, 30000)
+
+        if (s.pressure > 0f) {
+            if (pressureRef == 0f) pressureRef = s.pressure
+            if (abs(s.pressure - pressureRef) > 0.6f) {
+                pressureRef = s.pressure
+                fire(Stimulus.ALTITUDE, 1f, now); fired += Stimulus.ALTITUDE to false
+            }
+        }
+        if (fired.isEmpty() && now - lastActivity > 45_000) {
+            lastActivity = now
+            fire(Stimulus.BORED, 1f, now); fired += Stimulus.BORED to false
+        }
+
+        if (fired.isEmpty()) return null
+        if (fired.any { it.first != Stimulus.BORED }) lastActivity = now
+        if (busy || now - lastSpoke < 2000) return null
+
+        val (top, still) = fired.maxByOrNull { heat[it.first] ?: 0f } ?: return null
+        lastSpoke = now
+        val others = since.keys + fired.map { it.first }
+        val combo = Phrases.combo(top, others)
+        return if (combo != null) say("combo-$combo", combo, level(top, now).coerceAtLeast(2))
+        else reply(top, level(top, now), still)
+    }
+
+    /** Berührung: Streicheln macht anhänglich, wiederholtes Antippen nervt. */
+    fun touch(x: Float, y: Float, down: Boolean, moving: Boolean, now: Long): AIResponse? {
+        if (down && !moving) { touchX = x; touchY = y; path = 0f; return null }
+        val d = hypot(x - touchX, y - touchY)
+        touchX = x; touchY = y; path += d
+        lastActivity = now
+        decayMood(now)
+        if (down) {
+            stroke += d
+            if (stroke < 900f) return null
+            stroke = 0f
+            fire(Stimulus.STROKE, 1f, now)
+            return speakNow(Stimulus.STROKE, now)
+        }
+        if (path > 40f) return null
+        taps.removeAll { now - it > 3000 }
+        taps += now
+        if (taps.size < 3) return null
+        taps.clear()
+        fire(Stimulus.POKE, 1f, now)
+        return speakNow(Stimulus.POKE, now)
+    }
+
+    /** Nette oder gemeine Worte verändern die Stimmung. */
+    fun hear(text: String, now: Long): AIResponse? {
+        decayMood(now)
+        lastActivity = now
+        val t = text.lowercase()
+        val nice = listOf("lieb", "süß", "danke", "toll", "schön", "mag dich", "entschuldig", "tut mir leid")
+        val mean = listOf("blöd", "dumm", "doof", "halt die klappe", "sei still", "hässlich", "nervst")
+        return when {
+            mean.any { it in t } -> {
+                mood = mood.copy(anger = cap(mood.anger + 0.3f), affection = cap(mood.affection - 0.3f))
+                say("mean", Phrases.mean[tier(mood.anger)], tier(mood.anger) + 1)
+            }
+            nice.any { it in t } -> {
+                mood = mood.copy(anger = cap(mood.anger - 0.3f), affection = cap(mood.affection + 0.25f))
+                say("nice", Phrases.nice[tier(mood.affection)], tier(mood.affection) + 1)
+            }
+            else -> null
+        }
+    }
+
+    private fun speakNow(st: Stimulus, now: Long): AIResponse? {
+        if (now - lastSpoke < 2000) return null
+        lastSpoke = now
+        return reply(st, level(st, now), false)
+    }
+
+    private fun fire(st: Stimulus, strength: Float, now: Long) {
+        heat[st] = current(st, now) + strength
+        heatTime[st] = now
+        lastFired[st] = now
+        var (a, f, z) = mood
+        when (st) {
+            Stimulus.SHAKE -> { a += 0.15f; f += 0.15f; z -= 0.1f }
+            Stimulus.SPIN -> { f += 0.2f }
+            Stimulus.TILT -> { f += 0.12f }
+            Stimulus.DARK -> { f += 0.08f; a += 0.05f }
+            Stimulus.BRIGHT -> { a += 0.1f }
+            Stimulus.NEAR -> { a += 0.05f }
+            Stimulus.LOUD -> { a += 0.15f; f += 0.05f }
+            Stimulus.FAST -> { f += 0.1f }
+            Stimulus.STROKE -> { z += 0.2f; a -= 0.2f; f -= 0.2f }
+            Stimulus.POKE -> { a += 0.2f }
+            Stimulus.BORED -> { z -= 0.05f }
+            Stimulus.ALTITUDE -> {}
+        }
+        mood = Mood(cap(a), cap(f), cap(z))
+    }
+
+    private fun current(st: Stimulus, now: Long): Float {
+        val h = heat[st] ?: return 0f
+        return h * 0.5f.pow((now - (heatTime[st] ?: now)) / 25_000f)
+    }
+
+    /** 1 = locker, 2 = genervt, 3 = eskaliert */
+    fun level(st: Stimulus, now: Long): Int {
+        val h = current(st, now)
+        return when { h < 1.8f -> 1; h < 3.2f -> 2; else -> 3 }
+    }
+
+    private fun decayMood(now: Long) {
+        if (moodTime > 0) {
+            val k = 0.5f.pow((now - moodTime) / 45_000f)
+            mood = Mood(mood.anger * k, mood.fear * k, mood.affection * k)
+        }
+        moodTime = now
+    }
+
+    private fun reply(st: Stimulus, level: Int, still: Boolean): AIResponse {
+        val set = Phrases.lines.getValue(st)
+        val pool = if (still && level < 3) Phrases.still[st] ?: set[level - 1] else set[level - 1]
+        return say("$st", pool, level)
+    }
+
+    private fun say(key: String, pool: List<String>, level: Int): AIResponse {
+        val choices = pool.filter { it != lastLine[key] }.ifEmpty { pool }
+        val text = choices[random.nextInt(choices.size)]
+        lastLine[key] = text
+        val lv = level.coerceIn(1, 3)
+        val (a, f, z) = mood
+        val strength = 0.5f + 0.25f * lv
+        return when {
+            z > 0.3f && z >= a && z >= f -> AIResponse(text, "love", strength, "tender", speed = 0.9f, pitch = 1.15f)
+            f > 0.3f && f >= a -> AIResponse(text, "scared", strength, "trembling", speed = 1.0f + 0.1f * lv, pitch = 1.1f + 0.1f * lv)
+            a > 0.5f -> AIResponse(text, "angry", strength, "angry", speed = 1.0f + 0.08f * lv, pitch = 0.95f - 0.08f * lv)
+            a > 0.2f -> AIResponse(text, "annoyed", strength, "sarcastic", speed = 0.95f, pitch = 0.95f)
+            else -> AIResponse(text, "curious", strength)
+        }
+    }
+
+    private fun tier(v: Float) = when { v < 0.35f -> 0; v < 0.65f -> 1; else -> 2 }
+    private fun cap(v: Float) = v.coerceIn(0f, 1f)
+}

@@ -8,9 +8,9 @@ import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import de.daniel.sensorapp.brain.SensorEvent as SensorEventKind
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.sqrt
 
 /**
  * Liest alle verfügbaren Sensoren aus und meldet Änderungen und Ereignisse.
@@ -18,8 +18,7 @@ import kotlin.math.atan2
  */
 class SensorHub(
     context: Context,
-    private val onState: (SensorState) -> Unit,
-    private val onEvent: (SensorEventKind) -> Unit
+    private val onState: (SensorState) -> Unit
 ) : SensorEventListener {
 
     private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -28,13 +27,6 @@ class SensorHub(
     private var state = SensorState()
     private var lastAccel = floatArrayOf(0f, 0f, 0f)
     private var shakeAvg = 0f
-    private var wasDark = false
-    private var wasBright = false
-    private var wasNear = false
-    private var wasTilted = false
-    private var lastShakeEvent = 0L
-    private var lastTiltEvent = 0L
-
     private val locationListener = LocationListener { loc: Location ->
         update { it.copy(latitude = loc.latitude, longitude = loc.longitude, speedKmh = loc.speed * 3.6f) }
     }
@@ -58,48 +50,27 @@ class SensorHub(
         update { it.copy(noiseLevel = level) }
     }
 
-    fun setTouch(x: Float, y: Float, down: Boolean) {
-        update { it.copy(touchX = x, touchY = y, touching = down) }
-    }
-
     override fun onSensorChanged(event: SensorEvent) {
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
                 val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
-                val tiltX = atan2(x, z) * 180f / Math.PI.toFloat()
-                val tiltY = atan2(y, z) * 180f / Math.PI.toFloat()
+                // Seitliche Schräglage: aufrecht oder flach gehalten ergibt 0
+                val tiltX = atan2(x, sqrt(y * y + z * z)) * 180f / Math.PI.toFloat()
+                // Vor/zurück relativ zur normalen Handhaltung
+                val tiltY = atan2(y, z) * 180f / Math.PI.toFloat() - 60f
                 val delta = abs(x - lastAccel[0]) + abs(y - lastAccel[1]) + abs(z - lastAccel[2])
                 lastAccel = floatArrayOf(x, y, z)
                 shakeAvg = shakeAvg * 0.9f + delta * 0.1f
                 val shake = (shakeAvg / 8f).coerceIn(0f, 1f)
-                val tilted = abs(tiltX) > 35f || abs(tiltY) > 35f
                 update { it.copy(tiltX = tiltX, tiltY = tiltY, shakeLevel = shake) }
-                if (shake > 0.6f && System.currentTimeMillis() - lastShakeEvent > 3000) {
-                    lastShakeEvent = System.currentTimeMillis()
-                    onEvent(SensorEventKind.SHAKE)
-                }
-                if (tilted && !wasTilted && System.currentTimeMillis() - lastTiltEvent > 6000) {
-                    lastTiltEvent = System.currentTimeMillis()
-                    onEvent(SensorEventKind.TILTED)
-                }
-                wasTilted = tilted
             }
-            Sensor.TYPE_LIGHT -> {
-                val lux = event.values[0]
-                update { it.copy(lightLux = lux) }
-                val dark = lux < 10f
-                val bright = lux > 2000f
-                if (dark && !wasDark) onEvent(SensorEventKind.DARK)
-                if (bright && !wasBright) onEvent(SensorEventKind.BRIGHT)
-                wasDark = dark; wasBright = bright
+            Sensor.TYPE_GYROSCOPE -> {
+                val v = event.values
+                update { it.copy(rotation = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])) }
             }
-            Sensor.TYPE_PROXIMITY -> {
-                val near = event.values[0] < event.sensor.maximumRange
-                update { it.copy(proximityNear = near) }
-                if (near && !wasNear) onEvent(SensorEventKind.NEAR)
-                if (!near && wasNear) onEvent(SensorEventKind.FAR)
-                wasNear = near
-            }
+            Sensor.TYPE_LIGHT -> update { it.copy(lightLux = event.values[0]) }
+            Sensor.TYPE_PROXIMITY ->
+                update { it.copy(proximityNear = event.values[0] < event.sensor.maximumRange) }
             Sensor.TYPE_PRESSURE -> update { it.copy(pressure = event.values[0]) }
             Sensor.TYPE_MAGNETIC_FIELD -> {
                 val h = (atan2(event.values[1], event.values[0]) * 180f / Math.PI.toFloat() + 360f) % 360f
