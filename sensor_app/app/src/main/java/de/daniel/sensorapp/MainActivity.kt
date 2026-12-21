@@ -32,16 +32,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.daniel.sensorapp.face.Face
 
 class MainActivity : ComponentActivity() {
-
     private val vm: AssistantViewModel by viewModels()
 
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Ohne Berechtigung laufen die übrigen Funktionen weiter */ }
+    ) {
+        // The user can retry microphone access with the main button after granting permission.
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.RECORD_AUDIO))
+        permissions.launch(arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.RECORD_AUDIO
+        ))
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) { AssistantScreen(vm) }
@@ -49,8 +53,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); vm.start() }
-    override fun onPause() { super.onPause(); vm.stop() }
+    override fun onResume() {
+        super.onResume()
+        vm.start()
+    }
+
+    override fun onPause() {
+        vm.stop()
+        super.onPause()
+    }
 }
 
 @Composable
@@ -58,24 +69,21 @@ class MainActivity : ComponentActivity() {
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sensors
-
-    // Hintergrund folgt dem Licht, Gesicht folgt der Neigung, Gesicht wird rot bei Näherung
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val bg = Color(brightness, brightness * 0.95f, brightness)
+    var showSettings by remember { mutableStateOf(false) }
+    var server by remember { mutableStateOf(vm.xiaozhiUrl()) }
+    var token by remember { mutableStateOf(vm.xiaozhiToken()) }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(bg)
-            .pointerInteropFilter { ev ->
-                vm.onTouch(
-                    ev.x, ev.y,
-                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
-                    moving = ev.action != MotionEvent.ACTION_DOWN
-                )
-                true
-            }
-            .padding(16.dp),
+        Modifier.fillMaxSize().background(bg).pointerInteropFilter { ev ->
+            vm.onTouch(
+                ev.x, ev.y,
+                down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
+                moving = ev.action != MotionEvent.ACTION_DOWN
+            )
+            true
+        }.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Face(
@@ -86,49 +94,72 @@ fun AssistantScreen(vm: AssistantViewModel) {
             lookY = s.tiltY / 45f,
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
+        Text(text = ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
+        if (ui.heard.isNotEmpty()) Text("Gehört: ${ui.heard}", fontSize = 14.sp)
 
-        Text(
-            text = ui.face.text,
-            fontSize = 20.sp,
-            modifier = Modifier.padding(8.dp)
-        )
-
-        if (ui.heard.isNotEmpty()) {
-            Text("Gehört: ${ui.heard}", fontSize = 14.sp)
+        Button(onClick = { vm.listen() }) {
+            Text(if (ui.listening) "Zuhören beenden" else "Mit XIAOZHI sprechen")
         }
 
-        Button(
-            onClick = { vm.listen() }
-        ) {
-            Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
+        Text("XIAOZHI: ${ui.xiaozhiStatus}", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                server = vm.xiaozhiUrl()
+                token = vm.xiaozhiToken()
+                showSettings = true
+            }) { Text("Server einrichten") }
+            TextButton(onClick = { vm.connectXiaozhi() }) {
+                Text(if (ui.xiaozhiConnected) "Neu verbinden" else "Verbinden")
+            }
         }
 
-        var showKey by remember { mutableStateOf(false) }
-        TextButton(onClick = { showKey = true }) { Text("Schlüssel") }
-        if (showKey) {
-            var key by remember { mutableStateOf(vm.apiKey()) }
-            AlertDialog(
-                onDismissRequest = { showKey = false },
-                title = { Text("API-Schlüssel") },
-                text = {
-                    OutlinedTextField(
-                        value = key,
-                        onValueChange = { key = it },
-                        label = { Text("Groq (gsk_…) oder OpenRouter (sk-or-…)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { vm.saveApiKey(key); showKey = false }) { Text("Speichern") }
+        Text("Mein Charakter", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch").forEach { (id, label) ->
+                TextButton(onClick = { vm.setPersona(id) }) {
+                    Text(if (ui.persona == id) "✓ $label" else label)
                 }
-            )
+            }
         }
 
         Text(
             "Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
                 .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel),
             fontSize = 11.sp
+        )
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("XIAOZHI-Serververbindung") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Trage die WebSocket-Adresse und falls nötig das Token deines XIAOZHI-kompatiblen Servers ein.")
+                    OutlinedTextField(
+                        value = server,
+                        onValueChange = { server = it },
+                        label = { Text("WebSocket-URL (wss://…)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = token,
+                        onValueChange = { token = it },
+                        label = { Text("Token (falls erforderlich)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.connectXiaozhi(server, token)
+                    showSettings = false
+                }) { Text("Speichern und verbinden") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Abbrechen") }
+            }
         )
     }
 }

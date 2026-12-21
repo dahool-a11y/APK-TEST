@@ -1,6 +1,8 @@
 package de.daniel.sensorapp
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -8,21 +10,23 @@ import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
 /**
  * Liest alle verfügbaren Sensoren aus und meldet Änderungen und Ereignisse.
- * Fehlende Sensoren werden still übersprungen.
+ * Fehlende Sensoren und nicht erteilte Standortberechtigungen werden übersprungen.
  */
 class SensorHub(
     context: Context,
     private val onState: (SensorState) -> Unit
 ) : SensorEventListener {
 
-    private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    private val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val appContext = context.applicationContext
+    private val sm = appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val lm = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     private var state = SensorState()
     private var lastAccel = floatArrayOf(0f, 0f, 0f)
@@ -43,7 +47,7 @@ class SensorHub(
 
     fun stop() {
         sm.unregisterListener(this)
-        lm.removeUpdates(locationListener)
+        try { lm.removeUpdates(locationListener) } catch (_: SecurityException) { }
     }
 
     fun setNoise(level: Float) {
@@ -58,9 +62,7 @@ class SensorHub(
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
                 val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
-                // Seitliche Schräglage: aufrecht oder flach gehalten ergibt 0
                 val tiltX = atan2(x, sqrt(y * y + z * z)) * 180f / Math.PI.toFloat()
-                // Vor/zurück relativ zur normalen Handhaltung
                 val tiltY = atan2(y, z) * 180f / Math.PI.toFloat() - 60f
                 val delta = abs(x - lastAccel[0]) + abs(y - lastAccel[1]) + abs(z - lastAccel[2])
                 lastAccel = floatArrayOf(x, y, z)
@@ -77,8 +79,8 @@ class SensorHub(
                 update { it.copy(proximityNear = event.values[0] < event.sensor.maximumRange) }
             Sensor.TYPE_PRESSURE -> update { it.copy(pressure = event.values[0]) }
             Sensor.TYPE_MAGNETIC_FIELD -> {
-                val h = (atan2(event.values[1], event.values[0]) * 180f / Math.PI.toFloat() + 360f) % 360f
-                update { it.copy(heading = h) }
+                val heading = (atan2(event.values[1], event.values[0]) * 180f / Math.PI.toFloat() + 360f) % 360f
+                update { it.copy(heading = heading) }
             }
         }
     }
@@ -90,10 +92,20 @@ class SensorHub(
         onState(state)
     }
 
-    @Suppress("MissingPermission")
     private fun startLocation() {
-        if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, locationListener)
-        }
+        val fine = ContextCompat.checkSelfPermission(
+            appContext, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(
+            appContext, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return
+
+        val provider = if (fine) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+        try {
+            if (lm.isProviderEnabled(provider)) {
+                lm.requestLocationUpdates(provider, 2000L, 2f, locationListener)
+            }
+        } catch (_: SecurityException) { }
     }
 }
