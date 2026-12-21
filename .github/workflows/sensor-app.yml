@@ -45,8 +45,21 @@ jobs:
           name: sensor-assistent-debug
           path: sensor_app/app/build/outputs/apk/debug/app-debug.apk
 
-      # Release updates are deliberately restricted to the established release branch.
-      - name: Publish APK as release
+      # Keep the existing stable release untouched; publish this integration as a separate preview.
+      - name: Publish XIAOZHI preview APK
+        if: github.ref == 'refs/heads/sensor-ai-character'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk SensorAssistent-XIAOZHI.apk
+          gh release delete sensor-ai-character-latest --cleanup-tag --yes || true
+          gh release create sensor-ai-character-latest SensorAssistent-XIAOZHI.apk \
+            --title "Sensor-Assistent XIAOZHI Build ${{ github.run_number }}" \
+            --notes "XIAOZHI integration preview. Commit ${GITHUB_SHA::7}" \
+            --prerelease
+
+      # Stable release updates remain restricted to the established release branch.
+      - name: Publish stable APK
         if: github.ref == 'refs/heads/sensor-assistent'
         env:
           GH_TOKEN: ${{ github.token }}
