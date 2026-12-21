@@ -35,6 +35,10 @@ class VoiceOut(context: Context, private val onSpeakingChanged: (Boolean) -> Uni
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, text.hashCode().toString())
     }
 
+    fun stop() {
+        tts?.stop()
+    }
+
     fun shutdown() {
         tts?.stop()
         tts?.shutdown()

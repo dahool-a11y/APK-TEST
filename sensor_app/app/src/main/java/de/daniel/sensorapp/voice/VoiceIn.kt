@@ -18,7 +18,8 @@ class VoiceIn(
     private val context: Context,
     private val onText: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
-    private val onListening: (Boolean) -> Unit
+    private val onListening: (Boolean) -> Unit,
+    private val onSpeechStart: () -> Unit = {}
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var running = false
@@ -46,6 +47,13 @@ class VoiceIn(
         if (running) main.postDelayed({ if (running && !paused) listenOnce() }, 600L)
     }
 
+    /** Laufende Erkennung abbrechen und frisch zuhören. */
+    fun restart() {
+        paused = false
+        recognizer?.cancel()
+        main.postDelayed({ if (running && !paused) listenOnce() }, 300L)
+    }
+
     fun listenOnce() {
         if (!available() || paused) {
             onListening(false)
@@ -54,7 +62,7 @@ class VoiceIn(
         val rec = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { recognizer = it }
         rec.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = onListening(true)
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() = onSpeechStart()
             override fun onRmsChanged(rmsdB: Float) = onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() = onListening(false)

@@ -39,7 +39,7 @@ class EmotionEngineTest {
     @Test fun darkAndTiltedGivesComboLine() {
         val e = EmotionEngine(Random(1))
         e.update(calm.copy(lightLux = 1f), 1000)
-        val r = e.update(calm.copy(lightLux = 1f, tiltX = 60f), 6000)!!
+        val r = e.update(calm.copy(lightLux = 1f, tiltX = 60f), 10_000)!!
         assertTrue(r.text in Phrases.combo(Stimulus.TILT, setOf(Stimulus.DARK, Stimulus.TILT))!!)
     }
 

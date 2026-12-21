@@ -59,7 +59,6 @@ class EmotionEngine(private val random: Random = Random.Default) {
         condition(Stimulus.DARK, s.lightLux in 0f..9f, 12000, 1f, 5000)
         condition(Stimulus.BRIGHT, s.lightLux > 5000f, 12000, 1f, 5000)
         condition(Stimulus.NEAR, s.proximityNear, 9000, 1f, 4000)
-        condition(Stimulus.LOUD, s.noiseLevel > 0.85f, 5000, 0.4f + s.noiseLevel, 4000)
         condition(Stimulus.FAST, s.speedKmh > 30f, 30000, 0.5f + s.speedKmh / 100f, 30000)
 
         if (s.pressure > 0f) {
@@ -76,7 +75,7 @@ class EmotionEngine(private val random: Random = Random.Default) {
 
         if (fired.isEmpty()) return null
         if (fired.any { it.first != Stimulus.BORED }) lastActivity = now
-        if (busy || now - lastSpoke < 2000) return null
+        if (busy || now - lastSpoke < 8000) return null
 
         val (top, still) = fired.maxByOrNull { heat[it.first] ?: 0f } ?: return null
         lastSpoke = now

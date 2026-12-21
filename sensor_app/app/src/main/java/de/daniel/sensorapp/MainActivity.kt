@@ -9,12 +9,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,13 +98,32 @@ fun AssistantScreen(vm: AssistantViewModel) {
         }
 
         Button(
-            onClick = { vm.listen() },
-            enabled = !ui.listening
+            onClick = { vm.listen() }
         ) {
             Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
         }
 
-        Spacer(Modifier.height(8.dp))
+        var showKey by remember { mutableStateOf(false) }
+        TextButton(onClick = { showKey = true }) { Text("Schlüssel") }
+        if (showKey) {
+            var key by remember { mutableStateOf(vm.apiKey()) }
+            AlertDialog(
+                onDismissRequest = { showKey = false },
+                title = { Text("API-Schlüssel") },
+                text = {
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it },
+                        label = { Text("Groq (gsk_…) oder OpenRouter (sk-or-…)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { vm.saveApiKey(key); showKey = false }) { Text("Speichern") }
+                }
+            )
+        }
 
         Text(
             "Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
