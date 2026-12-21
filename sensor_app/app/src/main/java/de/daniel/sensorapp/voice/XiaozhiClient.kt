@@ -40,6 +40,7 @@ class XiaozhiClient(
     @Volatile private var sessionId: String? = null
     @Volatile private var connected = false
     @Volatile private var sampleRate = 24000
+    @Volatile private var currentEmotion = "neutral"
     private var decoder: OpusDecoder? = null
     private var audioTrack: AudioTrack? = null
 
@@ -132,13 +133,13 @@ class XiaozhiClient(
                     "stop" -> onSpeaking(false)
                     "sentence_start" -> {
                         val text = json.optString("text").trim()
-                        if (text.isNotEmpty()) onText(text, "neutral")
+                        if (text.isNotEmpty()) onText(text, currentEmotion)
                     }
                 }
                 "llm" -> {
-                    val emotion = json.optString("emotion", "neutral")
+                    currentEmotion = json.optString("emotion", "neutral").ifBlank { "neutral" }
                     val text = json.optString("text").trim()
-                    if (text.isNotEmpty() && text.length > 2) onText(text, emotion)
+                    if (text.isNotEmpty() && text.length > 2) onText(text, currentEmotion)
                 }
                 "alert" -> {
                     val text = json.optString("message").ifBlank { json.optString("status") }
