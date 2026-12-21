@@ -33,6 +33,7 @@ class SensorHub(
     private var wasNear = false
     private var wasTilted = false
     private var lastShakeEvent = 0L
+    private var lastTiltEvent = 0L
 
     private val locationListener = LocationListener { loc: Location ->
         update { it.copy(latitude = loc.latitude, longitude = loc.longitude, speedKmh = loc.speed * 3.6f) }
@@ -77,7 +78,10 @@ class SensorHub(
                     lastShakeEvent = System.currentTimeMillis()
                     onEvent(SensorEventKind.SHAKE)
                 }
-                if (tilted && !wasTilted) onEvent(SensorEventKind.TILTED)
+                if (tilted && !wasTilted && System.currentTimeMillis() - lastTiltEvent > 6000) {
+                    lastTiltEvent = System.currentTimeMillis()
+                    onEvent(SensorEventKind.TILTED)
+                }
                 wasTilted = tilted
             }
             Sensor.TYPE_LIGHT -> {
