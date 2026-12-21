@@ -28,7 +28,6 @@ class XiaozhiClient(
     private val persona: () -> String,
     private val setPersona: (String) -> Unit
 ) {
-    private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
