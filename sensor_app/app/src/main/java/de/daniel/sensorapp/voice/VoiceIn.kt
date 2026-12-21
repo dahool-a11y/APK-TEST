@@ -12,8 +12,7 @@ import java.util.Locale
 
 /**
  * Gehör: Spracherkennung mit dem Android-System (kostenlos, ohne Schlüssel).
- * Hört dauerhaft zu, indem sie nach jedem Satz oder Fehler neu startet.
- * Liefert Text und den Pegel für die Lautstärke-Sensorik.
+ * Hört dauerhaft zu, pausiert aber, solange die App selbst spricht.
  */
 class VoiceIn(
     private val context: Context,
@@ -23,18 +22,32 @@ class VoiceIn(
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var running = false
+    private var paused = false
     private val main = Handler(Looper.getMainLooper())
 
     fun available(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    /** Dauerhaft zuhören, bis stop() aufgerufen wird. */
     fun startContinuous() {
         running = true
         listenOnce()
     }
 
+    /** Stoppt das Zuhören, z. B. während die App spricht. Muss auf dem Hauptthread laufen. */
+    fun pause() {
+        paused = true
+        recognizer?.stopListening()
+        onListening(false)
+        onLevel(0f)
+    }
+
+    /** Startet das Zuhören nach einer Pause wieder. */
+    fun resume() {
+        paused = false
+        if (running) main.postDelayed({ if (running && !paused) listenOnce() }, 600L)
+    }
+
     fun listenOnce() {
-        if (!available()) {
+        if (!available() || paused) {
             onListening(false)
             return
         }
@@ -52,8 +65,10 @@ class VoiceIn(
             }
             override fun onResults(results: Bundle?) {
                 onListening(false)
-                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.let(onText)
+                if (!paused) {
+                    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()?.let(onText)
+                }
                 restartLater()
             }
             override fun onPartialResults(partialResults: Bundle?) {}
@@ -69,8 +84,8 @@ class VoiceIn(
     }
 
     private fun restartLater() {
-        if (!running) return
-        main.postDelayed({ if (running) listenOnce() }, 400L)
+        if (!running || paused) return
+        main.postDelayed({ if (running && !paused) listenOnce() }, 400L)
     }
 
     fun stop() {
