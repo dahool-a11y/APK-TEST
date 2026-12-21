@@ -50,6 +50,10 @@ class SensorHub(
         update { it.copy(noiseLevel = level) }
     }
 
+    fun setTouch(x: Float, y: Float, down: Boolean) {
+        update { it.copy(touchX = x, touchY = y, touching = down) }
+    }
+
     override fun onSensorChanged(event: SensorEvent) {
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
