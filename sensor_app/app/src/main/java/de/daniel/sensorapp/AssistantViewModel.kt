@@ -50,7 +50,12 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         onSpeaking = { speaking ->
             main.post {
                 _ui.value = _ui.value.copy(talking = speaking)
-                if (speaking) ears.pause() else ears.resume()
+                if (speaking) {
+                    thinking = false
+                    ears.pause()
+                } else {
+                    ears.resume()
+                }
             }
         },
         onStatus = { status, connected ->
@@ -60,6 +65,8 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         },
         onError = { message ->
             main.post {
+                thinking = false
+                ears.resume()
                 _ui.value = _ui.value.copy(
                     xiaozhiStatus = message,
                     face = AIResponse(message, "confused", 0.75f)
@@ -180,8 +187,19 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
             heard = text,
             face = AIResponse("Moment, ich denke nach …", "curious", 0.6f)
         )
-        xiaozhi.sendText(text)
-        thinking = false
+        ears.pause()
+        if (!xiaozhi.sendText(text)) {
+            thinking = false
+            ears.resume()
+            return
+        }
+        viewModelScope.launch {
+            delay(25_000)
+            if (thinking) {
+                thinking = false
+                ears.resume()
+            }
+        }
     }
 
     private fun present(reply: AIResponse, askRemote: Boolean = false) {
