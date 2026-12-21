@@ -2,7 +2,7 @@ name: Build Sensor-Assistent APK
 
 on:
   push:
-    branches: [sensor-assistent]
+    branches: [sensor-assistent, sensor-ai-character]
     paths: ["sensor_app/**", ".github/workflows/sensor-app.yml"]
   workflow_dispatch:
 
@@ -45,7 +45,9 @@ jobs:
           name: sensor-assistent-debug
           path: sensor_app/app/build/outputs/apk/debug/app-debug.apk
 
+      # Release updates are deliberately restricted to the established release branch.
       - name: Publish APK as release
+        if: github.ref == 'refs/heads/sensor-assistent'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
