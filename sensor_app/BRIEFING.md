@@ -5,29 +5,31 @@ Eine Handy-App, die alle verfügbaren Sensoren auswertet, darauf reagiert, mit S
 ## Anforderungen
 
 1. **Sensoren**: Bewegung/Neigung, Schütteln, Licht, Näherung, Luftdruck, Kompass, Ort/Geschwindigkeit, Berührung, Lautstärke. Alle verfügbaren Sensoren werden erkannt und genutzt, fehlende werden übersprungen.
-2. **Reaktion**: Die App reagiert auf Sensorereignisse (z. B. Schütteln, Dunkelheit, Nähe) mit Gesichtsausdruck und Stimme.
+2. **Reaktion**: Die App reagiert auf Sensorereignisse (z. B. Schütteln, Dunkelheit, Nähe) mit Gesichtsausdruck und einer KI-Antwort.
 3. **Gesicht**: Ein animiertes Gesicht mit Augen und Mund, das Emotion und Sprechbewegung zeigt.
-4. **Stimme**: Die App spricht Antworten aus (Text-to-Speech).
-5. **Zuhören**: Die App nimmt Sprache auf und wandelt sie in Text um (Speech-to-Text), der an die KI-Logik übergeben wird.
+4. **Stimme**: KI-generierte Sprachausgabe vom XIAOZHI-kompatiblen Server. Android-System-TTS ist nicht die Ziel-Sprachausgabe.
+5. **Zuhören**: Sprache wird erkannt und als Text an XIAOZHI übergeben. Die aktuelle Android-Version nutzt dafür Android SpeechRecognizer; serverseitige Opus-Streaming-ASR ist ein späterer Ausbauschritt.
+6. **XIAOZHI**: WebSocket-Verbindung mit Protocol-Version 1, Geräte-/Client-ID, Session-Handshake, TTS-Audiostream (Opus) und MCP-Werkzeugen für Sensorstatus und Charakterwechsel.
 
-## Architektur (verbindlich, siehe V0.1)
+## Architektur (verbindlich)
 
-- **Gehirn** (`AIProvider`): nur Textverarbeitung, Kontext, Persönlichkeit, strukturiertes Antwortobjekt. Kein Audio, keine Animation.
-- **Stimme** (`VoiceProvider`): nur Audioerzeugung, unabhängig vom LLM.
-- **Gesicht** (`FaceEngine`): zeigt Emotion und Mundanimation aus dem Antwortobjekt.
-- **Gehör** (`SpeechInput`): Spracherkennung, liefert Text an das Gehirn.
-- **Conversation Manager**: verbindet alles, LLM und TTS bleiben austauschbar.
+- **Gehirn und Stimme**: XIAOZHI-Server übernimmt LLM und neuronale TTS-Ausgabe.
+- **Gehör**: SpeechRecognizer liefert den erkannten Text an XIAOZHI.
+- **Audio**: XIAOZHI-Opus-Audio wird in der App dekodiert und über AudioTrack abgespielt.
+- **Gesicht**: FaceEngine zeigt Emotion und Sprechbewegung.
+- **Conversation Manager**: Sensor-Assistent ergänzt jede Anfrage um den aktuellen Sensorzustand und den gewählten Charakter.
+- **MCP**: Die App bietet Werkzeuge für Sensorstatus und Charakterwechsel an.
 
 ## Kostenregel
 
-Nur kostenlose Anbieter oder lokale Funktionen. Keine automatischen kostenpflichtigen API-Aufrufe.
+Die App löst keine kostenpflichtigen API-Aufrufe eigenständig aus. Die Kosten bzw. Limits des konfigurierten XIAOZHI-Servers hängen von dessen Betreiber und Tarif ab. Ein kostenloser Server oder eigener Betrieb ist vorzuziehen.
 
 ## Anbieter-Vorgabe
 
-- Alles kostenlos. Kostenlose Kontingente und Open-Source-Modelle sind erlaubt, auch chinesische Dienste (z. B. Qwen, CosyVoice, Edge-TTS).
-- Alles läuft über das Internet. Keine kostenpflichtigen Aufrufe ohne Freigabe.
-- API-Schlüssel werden nur in der Konfiguration gespeichert, nie im Code.
+- XIAOZHI-kompatible WebSocket-Adresse und Token werden in der App konfiguriert.
+- Zugangsdaten werden nur in den Android-App-Einstellungen gespeichert, nie im Quellcode.
+- Die bisherige Android-TTS-Implementierung ist durch XIAOZHI-Server-TTS ersetzt.
 
 ## Stand
 
-V0.1 umfasst nur die Grundstrukturen. Konkrete Anbieter kommen später.
+Der Integrationszweig `sensor-ai-character` enthält den XIAOZHI-WebSocket-Client, Opus-Wiedergabe, Server-Konfiguration, Charakter-Prompting und erste MCP-Werkzeuge. Ein erfolgreicher CI-Build und ein Verbindungstest mit einem realen XIAOZHI-Server sind vor Freigabe erforderlich.
