@@ -152,12 +152,12 @@ class XiaozhiClient(
     }
 
     /** Text mode: local speech recognition provides the transcript; XIAOZHI supplies the answer and TTS. */
-    fun sendText(userText: String) {
+    fun sendText(userText: String): Boolean {
         val ws = socket
         val session = sessionId
         if (!connected || ws == null || session == null) {
             onError("Noch nicht mit XIAOZHI verbunden. Bitte Server und Zugangsdaten prüfen.")
-            return
+            return false
         }
         val character = when (persona()) {
             "lieb" -> "Antworte warmherzig, freundlich und aufmerksam, aber nicht kitschig."
@@ -174,7 +174,9 @@ class XiaozhiClient(
             .put("mode", "auto")
             .put("text", enriched)
             .put("source", "text")
-        if (!ws.send(message.toString())) onError("Die Nachricht konnte nicht an XIAOZHI gesendet werden.")
+        val sent = ws.send(message.toString())
+        if (!sent) onError("Die Nachricht konnte nicht an XIAOZHI gesendet werden.")
+        return sent
     }
 
     private fun setupAudio(rate: Int) {
