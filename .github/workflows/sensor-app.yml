@@ -1,4 +1,5 @@
 name: Build Sensor-Assistent XIAOZHI
+# CI verification for the clean XIAOZHI integration branch.
 
 on:
   push:
