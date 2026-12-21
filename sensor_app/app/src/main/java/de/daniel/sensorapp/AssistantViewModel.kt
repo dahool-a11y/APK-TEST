@@ -27,44 +27,41 @@ data class UiState(
     val talking: Boolean = false,
     val listening: Boolean = false,
     val heard: String = "",
-    val brainName: String = "lokal"
+    val brainName: String = "lokal",
+    val persona: String = "frech"
 )
 
-/**
- * Verbindet Sensoren, Gehirn, Stimme und Gehör. Während die App spricht, hört sie nicht zu,
- * damit sie nicht auf sich selbst reagiert.
- */
 class AssistantViewModel(app: Application) : AndroidViewModel(app) {
-
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
-
     private val main = Handler(Looper.getMainLooper())
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val brain: AIProvider = CloudBrain({ apiKey() })
-
-    // Solange geredet oder nachgedacht wird, halten die Sensorsprüche den Mund
+    private val brain: AIProvider = CloudBrain({ apiKey() }, persona = { _ui.value.persona })
     private var quietUntil = 0L
     private var thinking = false
     private var buttonPressed = false
-
-    fun apiKey(): String = prefs.getString("key", "") ?: ""
-
-    fun saveApiKey(key: String) {
-        prefs.edit().putString("key", key.trim()).apply()
-    }
     private val history = mutableListOf<String>()
-
     private val emotions = EmotionEngine()
     private var ticker: Job? = null
 
-    private val sensors = SensorHub(
-        app,
-        onState = { s ->
-            _ui.value = _ui.value.copy(sensors = s)
-            feel()
-        }
-    )
+    fun apiKey(): String = prefs.getString("key", "") ?: ""
+    fun saveApiKey(key: String) { prefs.edit().putString("key", key.trim()).apply() }
+
+    fun setPersona(value: String) {
+        val safe = value.takeIf { it in setOf("frech", "lieb", "chaotisch") } ?: "frech"
+        prefs.edit().putString("persona", safe).apply()
+        _ui.value = _ui.value.copy(persona = safe)
+    }
+
+    init {
+        val saved = prefs.getString("persona", "frech") ?: "frech"
+        _ui.value = _ui.value.copy(persona = saved.takeIf { it in setOf("frech", "lieb", "chaotisch") } ?: "frech")
+    }
+
+    private val sensors = SensorHub(app, onState = { s ->
+        _ui.value = _ui.value.copy(sensors = s)
+        feel()
+    })
 
     private val ears = VoiceIn(
         app,
@@ -85,12 +82,8 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         sensors.start()
         ears.startContinuous()
         ticker?.cancel()
-        // Regelmäßig prüfen, damit anhaltende Zustände weiter eskalieren
         ticker = viewModelScope.launch {
-            while (isActive) {
-                feel()
-                delay(500)
-            }
+            while (isActive) { feel(); delay(500) }
         }
     }
 
@@ -102,7 +95,9 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onTouch(x: Float, y: Float, down: Boolean, moving: Boolean) {
         sensors.setTouch(x, y, down)
-        emotions.touch(x, y, down, moving, now())?.let { if (!_ui.value.talking && !thinking) present(it) }
+        emotions.touch(x, y, down, moving, now())?.let {
+            if (!_ui.value.talking && !thinking) present(it)
+        }
     }
 
     private fun now() = SystemClock.elapsedRealtime()
@@ -112,11 +107,8 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         emotions.update(_ui.value.sensors, now(), busy)?.let { present(it) }
     }
 
-    private fun hush(ms: Long) {
-        quietUntil = maxOf(quietUntil, now() + ms)
-    }
+    private fun hush(ms: Long) { quietUntil = maxOf(quietUntil, now() + ms) }
 
-    /** Knopf: App unterbrechen und zuhören. */
     fun listen() {
         buttonPressed = true
         hush(15_000)
@@ -126,27 +118,30 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onUserSpoke(text: String) {
-        // Rauschen und Einwortfetzen ignorieren
-        if (_ui.value.talking || thinking || (!buttonPressed && text.trim().split(" ").size < 2)) return
+        if (_ui.value.talking || thinking || (!buttonPressed && text.trim().split(Regex("\\s+")).size < 2)) return
         buttonPressed = false
         thinking = true
         hush(20_000)
         _ui.value = _ui.value.copy(heard = text)
         viewModelScope.launch {
-            val reply = emotions.hear(text, now())
-                ?: brain.respond(text, _ui.value.sensors, history.takeLast(10))
-            history += "Du: $text"
-            history += "Ich: ${reply.text}"
-            thinking = false
-            hush(15_000)
-            present(reply)
+            try {
+                val reply = emotions.hear(text, now())
+                    ?: brain.respond(text, _ui.value.sensors, history.takeLast(12))
+                history += "Du: $text"
+                history += "Ich: ${reply.text}"
+                while (history.size > 24) history.removeAt(0)
+                hush(15_000)
+                present(reply)
+            } catch (_: Exception) {
+                present(AIResponse("Hoppla, da ist mir kurz das Gehirn abgestürzt. Sag's nochmal.", "confused"))
+            } finally {
+                thinking = false
+            }
         }
     }
 
-    /** Gesicht zeigt die Emotion, Stimme spricht den Text. */
     private fun present(reply: AIResponse) {
         _ui.value = _ui.value.copy(face = reply)
-        // Sofort als sprechend markieren, damit nichts dazwischenfunkt
         voice.speak(reply.text, speed = reply.speed, pitch = reply.pitch)
     }
 
