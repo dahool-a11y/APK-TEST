@@ -52,7 +52,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     private val main = Handler(Looper.getMainLooper())
-    private val emotions = EmotionEngine()
+    private val emotions = EmotionEngine(persona = { _ui.value.persona })
     private val brain = CloudBrain({ apiKey() }, { _ui.value.persona })
     private val history = mutableListOf<String>()
     private var ticker: Job? = null
