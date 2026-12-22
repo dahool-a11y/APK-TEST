@@ -92,7 +92,7 @@ class XiaozhiClient(
                     val hello = JSONObject()
                         .put("type", "hello")
                         .put("version", 1)
-                        .put("features", JSONObject().put("mcp", true))
+                        .put("features", JSONObject().put("mcp", true).put("mcp_20260728", true))
                         .put("transport", "websocket")
                         .put("audio_params", JSONObject()
                             .put("format", "opus")
@@ -418,7 +418,27 @@ class XiaozhiClient(
         val params = payload.optJSONObject("params") ?: JSONObject()
         val result = JSONObject()
 
+        val modern = params.optJSONObject("_meta")
+            ?.optString("io.modelcontextprotocol/protocolVersion") == "2026-07-28"
+
         when (method) {
+            "server/discover" -> {
+                result.put("resultType", "complete")
+                    .put("supportedVersions", JSONArray().put("2026-07-28").put("2024-11-05"))
+                    .put("capabilities", JSONObject().put("tools", JSONObject()))
+                    .put("ttlMs", 60_000)
+                    .put("cacheScope", "private")
+                    .put("_meta", JSONObject().put(
+                        "io.modelcontextprotocol/serverInfo",
+                        JSONObject().put("name", "Sensor-Assistent").put("version", "0.3.0")
+                    ))
+            }
+            "initialize" -> {
+                result.put("protocolVersion", "2024-11-05")
+                    .put("capabilities", JSONObject().put("tools", JSONObject()))
+                    .put("serverInfo", JSONObject().put("name", "Sensor-Assistent").put("version", "0.3.0"))
+            }
+            "notifications/initialized" -> return
             "tools/list" -> {
                 val emptyObject = JSONObject().put("type", "object").put("properties", JSONObject())
                 val personaSchema = JSONObject()
@@ -443,6 +463,15 @@ class XiaozhiClient(
                         .put("description", "Ändert die Persönlichkeit des Sensor-Assistenten.")
                         .put("inputSchema", personaSchema))
                 result.put("tools", tools)
+                if (modern) {
+                    result.put("resultType", "complete")
+                        .put("ttlMs", 60_000)
+                        .put("cacheScope", "private")
+                        .put("_meta", JSONObject().put(
+                            "io.modelcontextprotocol/serverInfo",
+                            JSONObject().put("name", "Sensor-Assistent").put("version", "0.3.0")
+                        ))
+                }
             }
             "tools/call" -> {
                 val name = params.optString("name")
@@ -464,6 +493,13 @@ class XiaozhiClient(
                 )).put("isError", name !in setOf(
                     "sensor.get_state", "assistant.get_persona", "assistant.set_persona"
                 ))
+                if (modern) {
+                    result.put("resultType", "complete")
+                        .put("_meta", JSONObject().put(
+                            "io.modelcontextprotocol/serverInfo",
+                            JSONObject().put("name", "Sensor-Assistent").put("version", "0.3.0")
+                        ))
+                }
             }
             else -> return
         }

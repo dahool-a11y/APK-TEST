@@ -76,14 +76,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
     var token by remember { mutableStateOf(vm.xiaozhiToken()) }
 
     Column(
-        Modifier.fillMaxSize().background(bg).pointerInteropFilter { ev ->
-            vm.onTouch(
-                ev.x, ev.y,
-                down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
-                moving = ev.action != MotionEvent.ACTION_DOWN
-            )
-            true
-        }.padding(16.dp),
+        Modifier.fillMaxSize().background(bg).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Face(
@@ -92,7 +85,14 @@ fun AssistantScreen(vm: AssistantViewModel) {
             talking = ui.talking,
             lookX = s.tiltX / 45f,
             lookY = s.tiltY / 45f,
-            modifier = Modifier.weight(1f).fillMaxWidth()
+            modifier = Modifier.weight(1f).fillMaxWidth().pointerInteropFilter { ev ->
+                vm.onTouch(
+                    ev.x, ev.y,
+                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
+                    moving = ev.action != MotionEvent.ACTION_DOWN
+                )
+                true
+            }
         )
         Text(text = ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
         if (ui.heard.isNotEmpty()) Text("Gehört: ${ui.heard}", fontSize = 14.sp)
@@ -102,6 +102,17 @@ fun AssistantScreen(vm: AssistantViewModel) {
         }
 
         Text("XIAOZHI: ${ui.xiaozhiStatus}", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        Button(onClick = { vm.connectOfficialXiaozhi() }) {
+            Text("Mit offiziellem XIAOZHI verbinden")
+        }
+        if (ui.activationCode.isNotBlank()) {
+            Text("Aktivierungscode: ${ui.activationCode}", fontSize = 24.sp)
+            Text(ui.activationMessage, fontSize = 13.sp)
+            Text("Öffne xiaozhi.me, melde dich an und füge diesen Code hinzu.", fontSize = 12.sp)
+            Button(onClick = { vm.checkOfficialActivation() }) {
+                Text("Aktivierung prüfen")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
                 server = vm.xiaozhiUrl()

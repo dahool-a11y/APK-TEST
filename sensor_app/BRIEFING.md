@@ -26,9 +26,14 @@ Eine Android-App, die Smartphone-Sensoren nutzt, ein animiertes Gesicht zeigt, S
 - Der Server kann den Sensorzustand und die gewählte Persönlichkeit über MCP abfragen und die Persönlichkeit ändern.
 - Für tatsächlich freche/liebe/chaotische Antworten muss der System-Prompt des XIAOZHI-Servers die MCP-Werkzeuge und die Persona berücksichtigen. Der Android-Client kann den Prompt eines fremden Servers nicht eigenmächtig ändern.
 
-## Konfiguration und Kosten
-- WebSocket-URL und optionales Token werden in der App eingegeben und lokal gespeichert.
-- Es wird kein nicht verifizierter Standardserver vorausgewählt.
+## Offizielle XIAOZHI-Anbindung
+- Die App fragt den offiziellen OTA-Endpunkt https://api.tenclass.net/xiaozhi/ota/ ab.
+- Geräte- und Client-ID werden lokal stabil gespeichert; Android verwendet eine virtuelle Gerätekennung im MAC-Format, keine auslesbare Hardware-MAC-Adresse.
+- Ein Aktivierungscode wird in der App angezeigt. Nach der Bindung im XIAOZHI-Konto prüft die App den Aktivierungsstatus und übernimmt die vom Dienst gelieferten WebSocket-Zugangsdaten.
+- Die manuelle WebSocket-Konfiguration bleibt als Alternative für kompatible Server erhalten.
+- Der OTA-Aufruf meldet Android als eigenes Board-Profil. Ob der offizielle Dienst dieses virtuelle Profil für jedes Konto freischaltet, muss mit einem echten Konto geprüft werden.
+
+## Kosten
 - Die App selbst löst keine kostenpflichtigen KI-API-Aufrufe aus. Kosten oder Limits hängen vom verwendeten XIAOZHI-Server ab.
 
 ## Freigabekriterien

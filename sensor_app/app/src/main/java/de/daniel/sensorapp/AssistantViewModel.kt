@@ -8,10 +8,12 @@ import androidx.lifecycle.viewModelScope
 import de.daniel.sensorapp.brain.AIResponse
 import de.daniel.sensorapp.brain.EmotionEngine
 import de.daniel.sensorapp.voice.XiaozhiClient
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,13 +27,16 @@ data class UiState(
     val heard: String = "",
     val persona: String = "frech",
     val xiaozhiStatus: String = "Nicht verbunden",
-    val xiaozhiConnected: Boolean = false
+    val xiaozhiConnected: Boolean = false,
+    val activationCode: String = "",
+    val activationMessage: String = ""
 )
 
 class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val otaClient = XiaozhiOtaClient()
     private var foreground = false
     private var quietUntil = 0L
     private val emotions = EmotionEngine()
@@ -75,6 +80,76 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = _ui.value.copy(
             persona = saved.takeIf { it in PERSONAS } ?: "frech"
         )
+    }
+
+    fun connectOfficialXiaozhi() {
+        _ui.value = _ui.value.copy(
+            activationCode = "",
+            activationMessage = "",
+            xiaozhiStatus = "Frage offiziellen XIAOZHI-Dienst ab …"
+        )
+        viewModelScope.launch {
+            try {
+                val config = withContext(Dispatchers.IO) {
+                    otaClient.fetchConfiguration(deviceId(), clientId())
+                }
+                if (config.activationCode.isNotBlank()) {
+                    _ui.value = _ui.value.copy(
+                        activationCode = config.activationCode,
+                        activationMessage = config.activationMessage.ifBlank { "Aktiviere das Gerät in deinem XIAOZHI-Konto." },
+                        xiaozhiStatus = "Warte auf Aktivierung bei xiaozhi.me",
+                        xiaozhiConnected = false
+                    )
+                } else if (config.websocketUrl.isNotBlank()) {
+                    _ui.value = _ui.value.copy(
+                        activationCode = "",
+                        activationMessage = "",
+                        xiaozhiStatus = "XIAOZHI-Konfiguration erhalten"
+                    )
+                    connectXiaozhi(config.websocketUrl, config.websocketToken)
+                } else {
+                    _ui.value = _ui.value.copy(
+                        xiaozhiStatus = "Der OTA-Dienst lieferte weder Aktivierungscode noch WebSocket-Konfiguration."
+                    )
+                }
+            } catch (e: Exception) {
+                _ui.value = _ui.value.copy(
+                    xiaozhiStatus = "XIAOZHI-OTA fehlgeschlagen: ${e.message ?: "Unbekannter Fehler"}"
+                )
+            }
+        }
+    }
+
+    fun checkOfficialActivation() {
+        viewModelScope.launch {
+            try {
+                val activated = withContext(Dispatchers.IO) {
+                    otaClient.checkActivation(deviceId(), clientId())
+                }
+                if (!activated) {
+                    _ui.value = _ui.value.copy(
+                        xiaozhiStatus = "Noch nicht aktiviert. Code bei xiaozhi.me eingeben und erneut prüfen."
+                    )
+                    return@launch
+                }
+                _ui.value = _ui.value.copy(
+                    activationCode = "",
+                    activationMessage = "",
+                    xiaozhiStatus = "Aktiviert. Lade Verbindungseinstellungen …"
+                )
+                val config = withContext(Dispatchers.IO) {
+                    otaClient.fetchConfiguration(deviceId(), clientId())
+                }
+                if (config.websocketUrl.isBlank()) {
+                    throw IllegalStateException("Nach der Aktivierung wurde keine WebSocket-Adresse geliefert.")
+                }
+                connectXiaozhi(config.websocketUrl, config.websocketToken)
+            } catch (e: Exception) {
+                _ui.value = _ui.value.copy(
+                    xiaozhiStatus = "Aktivierungsprüfung fehlgeschlagen: ${e.message ?: "Unbekannter Fehler"}"
+                )
+            }
+        }
     }
 
     fun xiaozhiUrl(): String = prefs.getString("xiaozhi_url", "") ?: ""
