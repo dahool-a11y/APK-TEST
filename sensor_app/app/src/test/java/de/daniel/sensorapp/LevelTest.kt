@@ -1,5 +1,7 @@
 package de.daniel.sensorapp
 
+import de.daniel.sensorapp.brain.AIResponse
+import de.daniel.sensorapp.brain.LevelAudio
 import de.daniel.sensorapp.brain.LevelJudge
 import de.daniel.sensorapp.brain.Measure
 import de.daniel.sensorapp.brain.Phrases
@@ -10,6 +12,16 @@ import kotlin.random.Random
 
 class LevelTest {
     init { Phrases.load(java.io.File("src/main/assets/sprueche.txt").readText()) }
+
+    private fun clipId(reply: AIResponse): String? =
+        reply.voiceAsset?.removePrefix("waage/")?.removeSuffix(".mp3")
+
+    private fun assertClip(reply: AIResponse, vararg ids: String) {
+        val id = clipId(reply)
+        assertNotNull("Keine Aufnahme: ${reply.text}", id)
+        assertTrue("Unerwartete Aufnahme $id", id in ids)
+        assertEquals(LevelAudio.clips.getValue(id!!).transcript, reply.text)
+    }
 
     @Test fun anglesOnEdgeAndFlat() {
         val level = reading(9.81f, 0f, 0f, flipped = false)
@@ -26,11 +38,13 @@ class LevelTest {
     @Test fun insultsEscalateThenPraiseThenComplain() {
         val j = LevelJudge(Random(1))
         j.start(0)
-        var last = ""
-        for (i in 1..6) last = j.update(Measure(8f), i * 9000L)!!.text
-        assertTrue(last in all("SCHIEF", 3, 8))
+        var last: AIResponse? = null
+        for (i in 1..6) last = j.update(Measure(8f), i * 9000L)!!
+        // Stufe 3 hat im Normalmodus keine eigenen Aufnahmen und nutzt die deutlichen Sprüche.
+        assertClip(last!!, "A05", "A09", "A10", "A14", "A17", "A18", "A20", "A26", "A29", "A30", "A35")
         assertNull(j.update(Measure(0.2f), 70_000))
-        assertTrue(j.update(Measure(0.2f), 72_500)!!.text in all("LOT"))
+        assertClip(j.update(Measure(0.2f), 72_500)!!, "A16", "A19")
+        // Für VERLOREN gibt es nur eine RATED_R-Aufnahme, im Normalmodus also TTS.
         assertTrue(j.update(Measure(5f), 73_000)!!.text in all("VERLOREN"))
     }
 
@@ -47,6 +61,6 @@ class LevelTest {
         val j = LevelJudge(Random(1))
         j.start(0)
         assertNull(j.update(Measure(80f, portrait = true), 1000))
-        assertTrue(j.update(Measure(80f, portrait = true), 3500)!!.text in all("HOCHKANT"))
+        assertClip(j.update(Measure(80f, portrait = true), 3500)!!, "A49", "A33")
     }
 }

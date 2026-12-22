@@ -40,6 +40,7 @@ data class Measure(
 
 /** Entscheidet, wann und wie im Wasserwaagen-Modus gelästert wird. */
 class LevelJudge(private val random: Random = Random.Default) {
+    private val audio = LevelAudio(random)
     private val bags = mutableMapOf<String, MutableList<String>>()
     private val since = mutableMapOf<String, Long>()
     private val said = mutableMapOf<String, Long>()
@@ -53,10 +54,13 @@ class LevelJudge(private val random: Random = Random.Default) {
     private var falls = 0
     private var hits = 0
     private var lastChat = -100_000L
+    private var ratedR = false
 
-    fun start(now: Long, falls: Int = 0, hits: Int = 0): AIResponse {
+    fun start(now: Long, falls: Int = 0, hits: Int = 0, ratedR: Boolean = false): AIResponse {
         since.clear()
         said.clear()
+        audio.reset()
+        this.ratedR = ratedR
         this.falls = falls
         this.hits = hits
         startTime = now
@@ -74,7 +78,8 @@ class LevelJudge(private val random: Random = Random.Default) {
     fun calibrated(): AIResponse = say("NULL", "annoyed")
 
     /** Gerede des Users, das kein Befehl ist. */
-    fun talkBack(text: String, now: Long): AIResponse? {
+    fun talkBack(text: String, now: Long, ratedR: Boolean = this.ratedR): AIResponse? {
+        this.ratedR = ratedR
         val t = text.lowercase()
         val mean = listOf("blöd", "dumm", "doof", "arsch", "scheiß", "idiot", "klappe", "fresse", "fick").any { it in t }
         if (mean) return say("KONTER", "angry")
@@ -84,7 +89,8 @@ class LevelJudge(private val random: Random = Random.Default) {
     }
 
     /** busy = App oder User spricht gerade. Dann wird nur bei Sturz oder Schlag dazwischengerufen. */
-    fun update(m: Measure, now: Long, busy: Boolean = false): AIResponse? {
+    fun update(m: Measure, now: Long, busy: Boolean = false, ratedR: Boolean = this.ratedR): AIResponse? {
+        this.ratedR = ratedR
         val fell = m.falls > falls
         val hit = m.hits > hits
         falls = m.falls
@@ -162,17 +168,21 @@ class LevelJudge(private val random: Random = Random.Default) {
         return say("SCHIEF", if (level == 1) "annoyed" else "angry", level, m.off)
     }
 
-    /** Zieht Sprüche wie aus einem Beutel: erst wiederholen, wenn alle dran waren. */
+    /** Bevorzugt eine MP3-Aufnahme; ohne passende Aufnahme (oder im Normalmodus bei R-only) TTS. */
     private fun say(name: String, emotion: String, level: Int = 1, off: Float = 0f): AIResponse {
+        val soft = emotion == "love"
+        val speed = if (soft) 0.8f else 1.05f
+        val pitch = if (soft) 0.95f else 0.9f
+        audio.pick(name, level, ratedR)?.let { clip ->
+            return AIResponse(clip.transcript, emotion, 0.9f, speed = speed, pitch = pitch, voiceAsset = clip.asset)
+        }
+        // TTS-Ersatz: Sprüche wie aus einem Beutel ziehen, erst wiederholen, wenn alle dran waren.
         val bag = bags.getOrPut("$name$level") { mutableListOf() }
         if (bag.isEmpty()) bag.addAll(Phrases.get("WAAGE_$name", "$level").shuffled(random))
         val line = bag.removeLastOrNull() ?: "Schief."
         val grad = max(1, off.roundToInt())
-        // Lob klingt langsam und weich, Spott flott und tief
-        val soft = emotion == "love"
         return AIResponse(
-            line.replace("{grad}", "$grad"), emotion, 0.9f,
-            speed = if (soft) 0.8f else 1.05f, pitch = if (soft) 0.95f else 0.9f
+            line.replace("{grad}", "$grad"), emotion, 0.9f, speed = speed, pitch = pitch
         )
     }
 }

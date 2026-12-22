@@ -47,3 +47,5 @@ Eine Android-App, die Smartphone-Sensoren nutzt, ein animiertes Gesicht zeigt, S
 ## Stand 22.12.2026
 
 XIAOZHI und externe TTS sind entfernt. Die App nutzt die Android-Sprachausgabe (System oder Samsung), die Android-Spracherkennung und optional Groq/OpenRouter. Updates laufen über das Release `sensor-xiaozhi-clean-latest`.
+
+Im Wasserwaagen-Modus spielt die App die 56 aufgenommenen Sprüche aus `assets/waage` statt TTS ab (Zuordnung und Modusregeln: `WAAGE_AUDIO.md`). Wo keine passende Aufnahme vorhanden ist – und im Normalmodus bei den Nur-RATED_R-Aufnahmen – greift sie weiter auf die TTS-Sprüche aus `sprueche.txt` zurück.

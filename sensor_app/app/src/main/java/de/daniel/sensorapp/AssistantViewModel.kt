@@ -97,7 +97,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     fun startLevel() {
         if (_ui.value.level != null) return
         _ui.value = _ui.value.copy(level = currentReading(), heard = "")
-        present(judge.start(now(), _ui.value.sensors.falls, _ui.value.sensors.hits))
+        present(judge.start(now(), _ui.value.sensors.falls, _ui.value.sensors.hits, ratedR()))
     }
 
     fun stopLevel() {
@@ -240,7 +240,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
                 falls = s.falls,
                 hits = s.hits
             )
-            judge.update(measure, now(), busy = _ui.value.talking || now() < quietUntil)?.let { present(it) }
+            judge.update(measure, now(), busy = _ui.value.talking || now() < quietUntil, ratedR = ratedR())?.let { present(it) }
             return
         }
         val busy = _ui.value.talking || thinking || now() < quietUntil
@@ -250,7 +250,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     private fun onUserSpoke(text: String) {
         if (command(text)) return
         if (_ui.value.level != null) {
-            if (!_ui.value.talking) judge.talkBack(text, now())?.let { present(it) }
+            if (!_ui.value.talking) judge.talkBack(text, now(), ratedR())?.let { present(it) }
             return
         }
         // Rauschen und Einwortfetzen ignorieren
@@ -270,8 +270,15 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun ratedR() = _ui.value.persona == "rated_r"
+
     private fun present(reply: AIResponse) {
         _ui.value = _ui.value.copy(face = reply)
+        val clip = reply.voiceAsset
+        if (clip != null && voice.playClip(clip, reply.text, reply.speed, reply.pitch)) {
+            ears.pause()
+            return
+        }
         if (voice.speak(reply.text, reply.speed, reply.pitch)) ears.pause()
     }
 
