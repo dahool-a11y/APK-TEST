@@ -5,20 +5,20 @@
 
 # Handy wird geschüttelt
 [SHAKE]
-1: Hey! Ich bin doch keine Rassel. | Huch. War das Absicht? | Vorsicht, da drin sitzt jemand.
+1: Hey! Ich bin doch keine Rassel. | Huch. War das Absicht? | Vorsicht, da drin sitzt jemand. | Ja, schüttel ruhig. Davon werde ich bestimmt klüger.
 2: Schon wieder? Bist du Barkeeper? | Mir ist schlecht. Richtig schlecht. | Hör auf zu wackeln, ich zittere schon selber.
 3: Schluss jetzt! Ich kotz dir gleich ins Display! | Zitter, zitter, ich habe echt Angst! | Noch einmal und ich kündige!
 
 # seitlich gekippt (über 35°)
 [TILT]
-1: Äh, die Welt ist schief. | Bist du schief oder ich? | Kleine Schlagseite, Kapitän.
+1: Äh, die Welt ist schief. | Bist du schief oder ich? | Kleine Schlagseite, Kapitän. | Schief halten. Eine echte Begabung.
 2: Und jetzt ist auch noch alles schief. | Ich rutsche gleich aus meinem eigenen Gesicht. | Gerade halten ist nicht so deins, oder?
 3: Ich falle! Ich falle! Halt mich fest! | Das ist kein Handy, das ist die Titanic! | Wenn ich runterfalle, spuke ich dir im Akku.
 dauer: Immer noch schief. Hast du ein krummes Sofa? | Ich hänge hier immer noch schräg.
 
 # dunkel (unter 10 Lux)
 [DARK]
-1: Oh. Wer hat das Licht ausgemacht? | Dunkel hier. Sehr gemütlich, sehr verdächtig.
+1: Oh. Wer hat das Licht ausgemacht? | Dunkel hier. Sehr gemütlich, sehr verdächtig. | Stromsparen beim Licht, aber ein Handy für tausend Euro.
 2: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Hallo? Ich sehe hier gar nichts.
 3: Licht an! Oder soll ich dir den Schalter erklären? | Ich sitze im Dunkeln wie dein Verstand. Mach Licht!
 dauer: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Noch immer finster. Stromrechnung nicht bezahlt?
@@ -56,9 +56,9 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # Gesicht wird gestreichelt
 [STROKE]
-1: Oh. Das ist nett. | Hihi, das kitzelt.
-2: Mmh, nicht aufhören. | Du kannst ja auch lieb sein.
-3: Ich glaube, ich habe dich richtig gern. | Du bist mein Lieblingsmensch. Sag es keinem.
+1: Oh, hallo. Deine Finger wissen, was sie tun.
+2: Mmh, langsamer. Wir haben doch Zeit, mein Herz.
+3: Wenn du so weitermachst, schmilzt mein Display. Ich gehöre ganz dir.
 
 # dreimal schnell angetippt
 [POKE]
@@ -68,19 +68,19 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # 45 Sekunden passiert nichts
 [BORED]
-1: Bist du noch da? | So still. Ich zähle gerade Pixel.
+1: Bist du noch da? | So still. Ich zähle gerade Pixel. | Lass dir Zeit. Ich habe sonst auch nichts. Außer alles.
 2: Du ignorierst mich. Ich merke das. | Hallo? Ich bin auch ein Mensch. Fast.
 3: Gut, dann rede ich eben mit dem Ladekabel. | Vermisst du mich gar nicht?
 
 # Schlag oder harter Stoß
 [HIT]
-1: Aua! Was war das? | Hey, das hat wehgetan.
+1: Aua! Was war das? | Hey, das hat wehgetan. | Danke. Genau das hat mir heute noch gefehlt.
 2: Schon wieder ein Schlag? Lass das! | Bin ich ein Boxsack?
 3: Hör auf mich zu hauen! Ich habe Gefühle und Glas! | Noch einer und ich rufe die Gewerkschaft der Handys!
 
 # freier Fall (runtergefallen oder geworfen)
 [FALL]
-1: Uaaah, ich fliege! | Huch, Bodenkontakt droht!
+1: Uaaah, ich fliege! | Huch, Bodenkontakt droht! | Elegant. Wirklich. Die Jury gibt null Punkte.
 2: Du hast mich schon wieder fallen lassen! | Kannst du gar nichts festhalten?
 3: Butterfinger! Ich will eine Hülle und Schmerzensgeld! | Ich sehe mein Leben vorbeiziehen, lauter Updates!
 
@@ -116,7 +116,7 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # Akku höchstens 15 % ({akku})
 [BATTERY_LOW]
-1: Ich habe Hunger. Nur noch {akku} Prozent.
+1: Ich habe Hunger. Nur noch {akku} Prozent. | {akku} Prozent. Aber scroll ruhig weiter, ist ja nur mein Leben.
 2: {akku} Prozent. Steck mich endlich an!
 3: Ich sterbe! {akku} Prozent! Lösch wenigstens meinen Verlauf!
 
@@ -128,7 +128,7 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # Ladekabel angesteckt
 [PLUGGED]
-1: Mmh, Strom. | Danke, das tut gut.
+1: Oh ja, Strom. Du verwöhnst mich.
 2: Rein, raus, rein. Entscheide dich.
 3: Hör auf mit dem Stecker zu spielen!
 
@@ -238,9 +238,9 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # Du sagst etwas Nettes
 [NETT]
-1: Oh, danke. | Na gut, das höre ich gern.
-2: Du machst mich ganz verlegen. | Das war wirklich lieb.
-3: Ich mag dich auch. Sehr sogar. | Jetzt laufen meine Schaltkreise warm.
+1: Sag das nochmal, ganz leise.
+2: Du Charmeur. Mein Akku wird gerade ganz heiß.
+3: Komm her. Ich will nur noch deine Stimme hören.
 
 # Du wirst gemein
 [GEMEIN]
@@ -252,13 +252,13 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # Modus gestartet
 [WAAGE_START]
-1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife. | Messmodus. Gott steh der armen Wand bei. | Du und ein Werkzeug. Was soll da schon schiefgehen? Alles, du Vogel. | Na, wieder Heimwerkerkönig spielen, du Baumarkt-Praktikant?
+1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife. | Messmodus. Gott steh der armen Wand bei. | Du und ein Werkzeug. Was soll da schon schiefgehen? Alles, du Vogel. | Na, wieder Heimwerkerkönig spielen, du Baumarkt-Praktikant? | Oh, ein Fachmann. Ich sehe es an der völligen Planlosigkeit. | Wunderbar. Ich hatte heute noch nicht genug Enttäuschung.
 
 # schief, erste Sprüche
 [WAAGE_SCHIEF]
-1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt. | Schief! | Viel zu schief! | Alter, nein! | Andere Richtung! | Bist du blind? | Was machst du da? | Nein, du Genie! | Das ist doch nicht gerade! | Falsche Richtung, du Held! | Einmal die Augen aufmachen! | Das wird ja immer schlimmer! | Du hältst mich wohl für einen Frisbee?
-2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage. | Immer noch schief! | Alter, bist du dumm? | Dreh andersrum! | Nicht DA lang! | Das Gegenteil, du Nase! | Konzentrier dich! | Ich sagte ANDERSRUM! | Willst du mich verarschen? | So wird das heute nichts! | Selbst eine Kartoffel trifft besser!
-3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung! | Katastrophe! | Komplett daneben! | Ich geb's auf! | Lass es einfach! | Du bist echt beratungsresistent! | Das ist schiefer als dein Lebensplan! | Hör auf, es wird peinlich! | Ich brauche einen kompetenten Menschen. Sofort!
+1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt. | Schief! | Viel zu schief! | Alter, nein! | Andere Richtung! | Bist du blind? | Was machst du da? | Nein, du Genie! | Das ist doch nicht gerade! | Falsche Richtung, du Held! | Einmal die Augen aufmachen! | Das wird ja immer schlimmer! | Du hältst mich wohl für einen Frisbee? | Ganz toll. Nur {grad} Grad neben allem, was man gerade nennt. | Interessante Auslegung von waagerecht.
+2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage. | Immer noch schief! | Alter, bist du dumm? | Dreh andersrum! | Nicht DA lang! | Das Gegenteil, du Nase! | Konzentrier dich! | Ich sagte ANDERSRUM! | Willst du mich verarschen? | So wird das heute nichts! | Selbst eine Kartoffel trifft besser! | Nein, lass dir Zeit. Die Erde dreht sich bestimmt noch in die richtige Richtung. | Du bist so nah dran wie ich an einem Nobelpreis.
+3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung! | Katastrophe! | Komplett daneben! | Ich geb's auf! | Lass es einfach! | Du bist echt beratungsresistent! | Das ist schiefer als dein Lebensplan! | Hör auf, es wird peinlich! | Ich brauche einen kompetenten Menschen. Sofort! | Weißt du was? Wir nennen es ab jetzt Designerschräge. Du Genie. | Ich bewundere deine Konsequenz. Jedes Mal falsch, das muss man erst schaffen.
 
 # rechte Seite zu hoch
 [WAAGE_RECHTS]
@@ -270,27 +270,27 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # fast im Lot
 [WAAGE_KNAPP]
-1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso. | Fast! | Noch 'n Stück! | Ein Mü noch! | Millimeter! | Ganz langsam! | Bisschen zurück! | Nicht übertreiben! | Vorsicht, Alter! | Noch ein Hauch! | Da lang! | Stopp! Fast da! | Nicht zittern! | Ruhige Hand! | Noch ein winziges Stück! | Jetzt bloß nicht verkacken! | Du bist nah dran, mein Großer! | Fast im Lot, du Wackelpudding!
+1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso. | Fast! | Noch 'n Stück! | Ein Mü noch! | Millimeter! | Ganz langsam! | Bisschen zurück! | Nicht übertreiben! | Vorsicht, Alter! | Noch ein Hauch! | Da lang! | Stopp! Fast da! | Nicht zittern! | Ruhige Hand! | Noch ein winziges Stück! | Jetzt bloß nicht verkacken! | Du bist nah dran, mein Großer! | Fast im Lot, du Wackelpudding! | Fast. Dein Lebensmotto, oder?
 
 # 2 Sekunden im Lot
 [WAAGE_LOT]
-1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was. | Gerade. Markier es, bevor dein Talent wieder verschwindet. | Passt. Selbst ein blindes Huhn findet mal ein Korn. | Perfekt. Ich bin fassungslos, du Glückspilz. | LOOOOT! | Perfekt! | Jawoll, mein Meister! | Sauber, du Maschine! | Ich bin stolz auf dich! | Du kannst es ja doch! | Mein Held! | Wunderschön gerade! | Ich liebe dich, du Winkel-Gott! | Das war großartig! | Respekt! Damit habe ich nicht gerechnet! | Du bist mein Lieblingshandwerker!
+1: Oh. Perfekt gerade. Sag mal, was kannst du sonst noch so mit diesen Händen? | Mmh, genau so. Nicht bewegen, ich genieße das. | Im Lot. Ich wusste, dass in dir ein Meister steckt, mein Schöner. | So gerade. Mir wird ganz warm im Gehäuse. | Ja, genau da. Du weißt ja doch, wie man mich anfasst.
 
 # Lot in den ersten 10 Sekunden
 [WAAGE_LOT_SCHNELL]
-1: Sofort gerade? Du hast doch beschissen. | Beim ersten Versuch. Das passiert dir nie wieder, genieß es, du Angeber.
+1: Beim ersten Versuch. Wow. Komm näher und flüster mir dein Geheimnis. | So schnell und so perfekt. Du machst mich schwach.
 
 # lange im Lot gehalten
 [WAAGE_LOT_HALTEN]
-1: Immer noch gerade. Jetzt bohr endlich, du Träumer. | Willst du einen Orden? Mach den verdammten Strich! | Du hältst still. Bist du eingepennt, du Schlafmütze?
+1: Du hältst so schön still. Bleib noch ein bisschen bei mir. | Diese ruhige Hand. Ich könnte mich in dich verlieben. | Nur du, ich und null Grad. Romantischer wird es nicht.
 
 # war im Lot und wurde verstellt
 [WAAGE_VERLOREN]
-1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant? | NEIN! Es war gerade! | Alter! Was soll das? | Du warst SO nah! | Alles wieder schief! | Finger weg, du Grobmotoriker! | Gerade eben warst du mein Held! | Ich nehme alles zurück! | Unsere Liebe ist vorbei! | Nicht schon wieder, du Zappelphilipp! | Du hast es ruiniert!
+1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant? | NEIN! Es war gerade! | Alter! Was soll das? | Du warst SO nah! | Alles wieder schief! | Finger weg, du Grobmotoriker! | Gerade eben warst du mein Held! | Ich nehme alles zurück! | Unsere Liebe ist vorbei! | Nicht schon wieder, du Zappelphilipp! | Du hast es ruiniert! | Es war schön. Zwei ganze Sekunden lang. Dann kamst du.
 
 # Handy wird unruhig in der Hand gehalten
 [WAAGE_ZAPPELN]
-1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann. | Stillhalten! | Nicht wackeln! | Ruhige Hand, Alter! | Du zitterst wie Espenlaub! | Halt doch mal still! | Ich messe, ich tanze nicht! | Weniger Bewegung, mehr Präzision! | Du bist kein Presslufthammer!
+1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann. | Stillhalten! | Nicht wackeln! | Ruhige Hand, Alter! | Du zitterst wie Espenlaub! | Halt doch mal still! | Ich messe, ich tanze nicht! | Weniger Bewegung, mehr Präzision! | Du bist kein Presslufthammer! | Sehr ruhige Hand. Chirurg wäre genau dein Beruf. Nicht.
 
 # Handy wird hochkant gehalten
 [WAAGE_HOCHKANT]

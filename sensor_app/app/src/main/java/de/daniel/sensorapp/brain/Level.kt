@@ -133,11 +133,11 @@ class LevelJudge(private val random: Random = Random.Default) {
                 everLevel = true
                 holdSaid = false
                 insults = 0
-                return say(if (now - startTime < 10_000) "LOT_SCHNELL" else "LOT", "happy")
+                return say(if (now - startTime < 10_000) "LOT_SCHNELL" else "LOT", "love")
             }
             if (praised && !holdSaid && now - levelSince >= 12_000) {
                 holdSaid = true
-                return say("LOT_HALTEN", "annoyed")
+                return say("LOT_HALTEN", "love")
             }
             return null
         }
@@ -168,6 +168,11 @@ class LevelJudge(private val random: Random = Random.Default) {
         if (bag.isEmpty()) bag.addAll(Phrases.get("WAAGE_$name", "$level").shuffled(random))
         val line = bag.removeLastOrNull() ?: "Schief."
         val grad = max(1, off.roundToInt())
-        return AIResponse(line.replace("{grad}", "$grad"), emotion, 0.9f, speed = 1.05f, pitch = 0.9f)
+        // Lob klingt langsam und weich, Spott flott und tief
+        val soft = emotion == "love"
+        return AIResponse(
+            line.replace("{grad}", "$grad"), emotion, 0.9f,
+            speed = if (soft) 0.8f else 1.05f, pitch = if (soft) 0.95f else 0.9f
+        )
     }
 }
