@@ -32,6 +32,7 @@ data class UiState(
     val sensors: SensorState = SensorState(),
     val face: AIResponse = AIResponse("Hallo, ich bin bereit.", "happy", 0.6f),
     val talking: Boolean = false,
+    val mouthLevel: Float = 0f,
     val listening: Boolean = false,
     val heard: String = "",
     val persona: String = "frech",
@@ -74,12 +75,18 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         onSpeechStart = { hush(4_000) }
     )
 
-    private val voice = VoiceOut(app) { speaking ->
-        main.post {
-            _ui.value = _ui.value.copy(talking = speaking)
-            if (speaking) ears.pause() else ears.resume()
+    private val voice = VoiceOut(
+        app,
+        onSpeakingChanged = { speaking ->
+            main.post {
+                _ui.value = _ui.value.copy(talking = speaking, mouthLevel = if (speaking) _ui.value.mouthLevel else 0f)
+                if (speaking) ears.pause() else ears.resume()
+            }
+        },
+        onAudioLevel = { level ->
+            main.post { _ui.value = _ui.value.copy(mouthLevel = level) }
         }
-    }
+    )
 
     private var weatherJob: Job? = null
     private val judge = LevelJudge()
@@ -198,7 +205,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         buttonPressed = true
         hush(15_000)
         voice.stop()
-        _ui.value = _ui.value.copy(talking = false)
+        _ui.value = _ui.value.copy(talking = false, mouthLevel = 0f)
         ears.restart()
     }
 
