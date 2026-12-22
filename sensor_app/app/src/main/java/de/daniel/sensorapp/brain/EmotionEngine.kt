@@ -244,8 +244,8 @@ class EmotionEngine(private val random: Random = Random.Default, private val per
     private fun phrasePool(section: String, key: String): List<String> {
         if (persona() == "rated_r") {
             val adultSection = "RATED_R_" + section
-            if (Phrases.has(adultSection, key)) return Phrases.get(adultSection, key)
-            if (Phrases.has("RATED_R", key)) return Phrases.get("RATED_R", key)
+            if (Phrases.has(adultSection, key) || Phrases.has(adultSection, "1")) return Phrases.get(adultSection, key)
+            if (Phrases.has("RATED_R", key) || Phrases.has("RATED_R", "1")) return Phrases.get("RATED_R", key)
         }
         return Phrases.get(section, key)
     }
