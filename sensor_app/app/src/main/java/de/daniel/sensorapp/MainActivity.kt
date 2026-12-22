@@ -123,7 +123,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-    if (leveling) LevelScreen(ui, onExit = { vm.stopLevel() }) else Column(
+    if (leveling) LevelScreen(ui) else Column(
         Modifier.fillMaxSize()
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
