@@ -101,10 +101,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
                     if (activationChallenge.isBlank()) throw IllegalStateException("XIAOZHI lieferte keinen Aktivierungs-Challenge.")
                     _ui.value = _ui.value.copy(activationCode = config.activationCode, activationMessage = config.activationMessage.ifBlank { "Melde dich auf xiaozhi.me an und gib den sechsstelligen Code bei deinem Gerät ein." }, xiaozhiStatus = "Warte auf die Verknüpfung in deinem XIAOZHI-Konto …", xiaozhiBusy = false)
                     startActivationPolling()
-                } else if (config.websocketUrl.isNotBlank()) {
+                } else if (config.mqtt != null || config.websocketUrl.isNotBlank()) {
                     _ui.value = _ui.value.copy(activationCode = "", activationMessage = "", xiaozhiStatus = "XIAOZHI-Konfiguration erhalten", xiaozhiBusy = false)
-                    connectXiaozhi(config.websocketUrl, config.websocketToken)
-                } else throw IllegalStateException("Der OTA-Dienst lieferte weder Aktivierungscode noch WebSocket-Konfiguration.")
+                    connectXiaozhi(config)
+                } else throw IllegalStateException("Der OTA-Dienst lieferte weder Aktivierungscode noch unterstützte Transport-Konfiguration.")
             } catch (e: Exception) {
                 _ui.value = _ui.value.copy(xiaozhiBusy = false, xiaozhiStatus = "XIAOZHI-Registrierung fehlgeschlagen: ${e.message ?: "Unbekannter Fehler"}")
             }
@@ -123,10 +123,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
                     if (activated) {
                         _ui.value = _ui.value.copy(activationCode = "", activationMessage = "", xiaozhiBusy = true, xiaozhiStatus = "Gerät verknüpft. Lade Verbindung …")
                         val config = withContext(Dispatchers.IO) { otaClient.fetchConfiguration(deviceId(), clientId()) }
-                        if (config.websocketUrl.isBlank()) throw IllegalStateException("Keine WebSocket-Adresse nach Aktivierung erhalten.")
+                        if (config.mqtt == null && config.websocketUrl.isBlank()) throw IllegalStateException("Keine MQTT- oder WebSocket-Konfiguration nach Aktivierung erhalten.")
                         activationChallenge = ""
                         _ui.value = _ui.value.copy(xiaozhiBusy = false, xiaozhiStatus = "Verbinde mit XIAOZHI …")
-                        connectXiaozhi(config.websocketUrl, config.websocketToken)
+                        connectXiaozhi(config)
                         return@launch
                     }
                     _ui.value = _ui.value.copy(xiaozhiStatus = "Warte auf deine Eingabe auf xiaozhi.me … (Prüfung $attempts)")
@@ -145,8 +145,13 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         if (activationChallenge.isBlank()) connectOfficialXiaozhi() else startActivationPolling()
     }
 
-    private fun connectXiaozhi(url: String, token: String) {
-        xiaozhi.connect(url, token, deviceId(), clientId())
+    private fun connectXiaozhi(config: XiaozhiOtaClient.Configuration) {
+        val mqtt = config.mqtt
+        if (mqtt != null) {
+            xiaozhi.connectMqtt(mqtt, deviceId(), clientId())
+        } else {
+            xiaozhi.connect(config.websocketUrl, config.websocketToken, deviceId(), clientId())
+        }
     }
 
     private fun deviceId(): String {
