@@ -123,14 +123,19 @@ class XiaozhiClient(
                     val hello = JSONObject()
                         .put("type", "hello")
                         .put("version", 1)
-                        .put("features", JSONObject().put("mcp", true).put("mcp_20260728", true))
+                        .put("features", JSONObject()
+                            .put("mcp", true)
+                            .put("mcp_20260728", true)
+                            .put("udp_probe", true)
+                            .put("aec", false)
+                            .put("glyph_push", false))
                         .put("transport", "websocket")
                         .put("audio_params", JSONObject()
                             .put("format", "opus")
                             .put("sample_rate", UPLINK_RATE)
                             .put("channels", 1)
                             .put("frame_duration", FRAME_DURATION_MS))
-                    helloPayloadSummary = "Hello: version=1; features=mcp,mcp_20260728; transport=websocket; audio=opus/${UPLINK_RATE}/1/${FRAME_DURATION_MS}ms"
+                    helloPayloadSummary = "Hello: version=1; features=mcp,mcp_20260728,udp_probe,aec=false,glyph_push=false; transport=websocket; audio=opus/${UPLINK_RATE}/1/${FRAME_DURATION_MS}ms"
                     helloSent = webSocket.send(hello.toString())
                     handshakeStage = if (helloSent) {
                         "hello gesendet; warte auf Server-hello"
