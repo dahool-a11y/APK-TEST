@@ -82,7 +82,12 @@ class XiaozhiClient(
                 .header("Device-Id", deviceId)
                 .header("Client-Id", clientId)
                 .apply {
-                    if (token.isNotBlank()) header("Authorization", "Bearer ${token.trim()}")
+                    val auth = token.trim()
+                    if (auth.isNotBlank()) {
+                        // OTA may return a raw token or an already-prefixed Authorization value.
+                        // Never send "Bearer Bearer ...".
+                        header("Authorization", if (auth.contains(" ")) auth else "Bearer $auth")
+                    }
                 }
                 .build()
 
@@ -92,7 +97,7 @@ class XiaozhiClient(
                     val hello = JSONObject()
                         .put("type", "hello")
                         .put("version", 1)
-                        .put("features", JSONObject().put("mcp", true).put("mcp_20260728", true))
+                        .put("features", JSONObject().put("mcp", true))
                         .put("transport", "websocket")
                         .put("audio_params", JSONObject()
                             .put("format", "opus")
@@ -132,7 +137,12 @@ class XiaozhiClient(
                     stopPlayback()
                     speaking = false
                     onSpeaking(false)
-                    onStatus("XIAOZHI getrennt", false)
+                    if (!connected && code == 1005) {
+                        onError("XIAOZHI hat die Verbindung während des Handshakes ohne Close-Frame beendet (Code 1005). Prüfe Authentifizierung und Gerätefreigabe.")
+                        onStatus("Handshake fehlgeschlagen (Code 1005)", false)
+                    } else {
+                        onStatus("XIAOZHI getrennt", false)
+                    }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -143,9 +153,10 @@ class XiaozhiClient(
                     stopPlayback()
                     speaking = false
                     onSpeaking(false)
-                    val detail = response?.code?.let { "HTTP $it" } ?: (t.message ?: "Unbekannter Verbindungsfehler")
+                    val httpDetail = response?.let { "HTTP ${it.code} ${it.message}".trim() }
+                    val detail = httpDetail ?: "${t.javaClass.simpleName}: ${t.message ?: "Unbekannter Verbindungsfehler"}"
                     onStatus("Verbindung fehlgeschlagen", false)
-                    onError("XIAOZHI: $detail")
+                    onError("XIAOZHI-Verbindung fehlgeschlagen: $detail")
                 }
             })
         } catch (e: Exception) {
