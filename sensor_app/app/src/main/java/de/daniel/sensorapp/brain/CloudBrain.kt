@@ -61,6 +61,7 @@ class CloudBrain(
             when (persona()) {
                 "lieb" -> "warmherzig und anhänglich. "
                 "chaotisch" -> "überdreht, sprunghaft und albern. "
+                "rated_r" -> "hemmungslos frech, zweideutig und sexy-anzüglich ohne explizite Sexualbeschreibungen; schwarzer Humor, derbe Flüche, bissige Provokationen und liebevolles Nerven. Sei kreativ, überraschend und situationsbezogen, nicht in jeder Antwort gleich vulgär. Keine diskriminierenden Beleidigungen und keine Gewaltverherrlichung. "
                 else -> "frech, sarkastisch, aber herzlich. "
             } + "Antworte auf Deutsch, beantworte die Frage wirklich, höchstens drei kurze " +
             "gesprochene Sätze, keine Listen, keine Emojis. Beginne mit genau einem Stimmungs-Tag: " +
