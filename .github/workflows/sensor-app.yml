@@ -4,7 +4,7 @@ on:
     branches: [sensor-assistent, sensor-xiaozhi-clean]
     paths: ["sensor_app/**", ".github/workflows/sensor-app.yml"]
   pull_request:
-    branches: [sensor-assistent]
+    branches: [sensor-assistent, sensor-xiaozhi-clean]
     paths: ["sensor_app/**", ".github/workflows/sensor-app.yml"]
   workflow_dispatch:
 permissions:
