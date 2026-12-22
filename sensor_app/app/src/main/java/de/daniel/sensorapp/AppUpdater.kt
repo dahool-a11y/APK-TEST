@@ -44,10 +44,10 @@ object AppUpdater {
                     if (page.responseCode != HttpURLConnection.HTTP_OK)
                         error("GitHub verweigert auch den Release-Seitenzugriff (HTTP ${page.responseCode}).")
                     val html = page.inputStream.bufferedReader().use { it.readText() }
-                    val code = Regex("versionCode=(\\\\d+)")
+                    val code = Regex("versionCode=(\\d+)")
                         .find(html)?.groupValues?.get(1)?.toLong()
                         ?: error("GitHub-Seite enthält keine Versionsnummer.")
-                    val assetPath = Regex("""href="([^"]*/releases/download/[^"]*/SensorAssistent-XIAOZHI\\.apk)"""")
+                    val assetPath = Regex("""href="([^"]*/releases/download/[^"]*/SensorAssistent-XIAOZHI\.apk)""" )
                         .find(html)?.groupValues?.get(1)
                         ?: error("GitHub-Seite enthält keine passende APK-Datei.")
                     val assetUrl = if (assetPath.startsWith("http")) assetPath else "https://github.com" + assetPath
