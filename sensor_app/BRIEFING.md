@@ -43,3 +43,7 @@ Eine Android-App, die Smartphone-Sensoren nutzt, ein animiertes Gesicht zeigt, S
 4. App pausiert Mikrofon während TTS und nimmt danach wieder auf.
 5. MCP-Werkzeuge liefern aktuelle Sensor- und Persona-Daten.
 6. Ein echter Verbindungstest benötigt eine erreichbare XIAOZHI-Server-URL und ggf. ein gültiges Token.
+
+## Stand 22.12.2026
+
+XIAOZHI und externe TTS sind entfernt. Die App nutzt die Android-Sprachausgabe (System oder Samsung), die Android-Spracherkennung und optional Groq/OpenRouter. Updates laufen über das Release `sensor-xiaozhi-clean-latest`.

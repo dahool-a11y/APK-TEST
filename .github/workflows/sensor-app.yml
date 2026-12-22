@@ -1,4 +1,4 @@
-name: Build Sensor-Assistent XIAOZHI
+name: Build Sensor-Assistent
 on:
   push:
     branches: [sensor-assistent, sensor-xiaozhi-clean]
@@ -57,7 +57,7 @@ jobs:
           fi
           TAG=sensor-xiaozhi-clean-latest
           cp app/build/outputs/apk/debug/app-debug.apk SensorAssistent-XIAOZHI.apk
-          TITLE="Sensor-Assistent XIAOZHI Build ${{ github.run_number }}"
+          TITLE="Sensor-Assistent Build ${{ github.run_number }}"
           NOTES="versionCode=${GITHUB_RUN_NUMBER} · Commit ${GITHUB_SHA::7}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"

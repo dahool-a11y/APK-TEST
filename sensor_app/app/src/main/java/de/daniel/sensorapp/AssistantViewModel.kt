@@ -2,185 +2,104 @@ package de.daniel.sensorapp
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.daniel.sensorapp.brain.AIResponse
+import de.daniel.sensorapp.brain.CloudBrain
 import de.daniel.sensorapp.brain.EmotionEngine
-import de.daniel.sensorapp.voice.XiaozhiClient
-import kotlinx.coroutines.Dispatchers
+import de.daniel.sensorapp.voice.VoiceIn
+import de.daniel.sensorapp.voice.VoiceOut
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.UUID
 
 data class UiState(
     val sensors: SensorState = SensorState(),
-    val face: AIResponse = AIResponse("Hallo, ich bin bereit. Richte zuerst XIAOZHI ein.", "happy", 0.6f),
+    val face: AIResponse = AIResponse("Hallo, ich bin bereit.", "happy", 0.6f),
     val talking: Boolean = false,
     val listening: Boolean = false,
     val heard: String = "",
     val persona: String = "frech",
-    val xiaozhiStatus: String = "Nicht verbunden",
-    val xiaozhiDiagnostic: String = "",
-    val xiaozhiConnected: Boolean = false,
-    val activationCode: String = "",
-    val activationMessage: String = "",
-    val xiaozhiBusy: Boolean = false
+    val samsungVoice: Boolean = false
 )
 
+/** Verbindet Sensoren, Gehirn, Stimme und Gehör. Während die App spricht, hört sie nicht zu. */
 class AssistantViewModel(app: Application) : AndroidViewModel(app) {
-    private val _ui = MutableStateFlow(UiState())
-    val ui: StateFlow<UiState> = _ui.asStateFlow()
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val otaClient = XiaozhiOtaClient()
-    private var activationChallenge: String = ""
-    private var activationJob: Job? = null
-    private var foreground = false
-    private var quietUntil = 0L
-    private val emotions = EmotionEngine()
-    private var ticker: Job? = null
-
-    private val xiaozhi = XiaozhiClient(
-        context = app,
-        onText = { text, emotion ->
-            _ui.value = _ui.value.copy(face = AIResponse(text, emotion.ifBlank { "neutral" }, 0.85f))
-        },
-        onTranscript = { text ->
-            _ui.value = _ui.value.copy(heard = text)
-        },
-        onSpeaking = { speaking ->
-            _ui.value = _ui.value.copy(talking = speaking)
-        },
-        onListening = { listening ->
-            _ui.value = _ui.value.copy(listening = listening)
-        },
-        onStatus = { status, connected ->
-            _ui.value = _ui.value.copy(xiaozhiStatus = status, xiaozhiConnected = connected)
-        },
-        onError = { message ->
-            // Keep diagnostics separate from the transient connection status; onClosed may
-            // emit onStatus immediately after onError and must not hide the actual details.
-            _ui.value = _ui.value.copy(
-                xiaozhiDiagnostic = message,
-                face = AIResponse(message, "confused", 0.75f)
-            )
-        },
-        sensorContext = { sensorSummary() },
-        persona = { _ui.value.persona },
-        setPersona = { setPersona(it) }
+    private val _ui = MutableStateFlow(
+        UiState(
+            persona = prefs.getString("persona", "frech") ?: "frech",
+            samsungVoice = prefs.getBoolean("samsung", false)
+        )
     )
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    private val main = Handler(Looper.getMainLooper())
+    private val emotions = EmotionEngine()
+    private val brain = CloudBrain({ apiKey() }, { _ui.value.persona })
+    private val history = mutableListOf<String>()
+    private var ticker: Job? = null
+    private var quietUntil = 0L
+    private var thinking = false
+    private var buttonPressed = false
 
     private val sensors = SensorHub(app, onState = { state ->
         _ui.value = _ui.value.copy(sensors = state)
         feel()
     })
 
+    private val ears = VoiceIn(
+        app,
+        onText = { text -> onUserSpoke(text) },
+        onLevel = { level -> sensors.setNoise(level) },
+        onListening = { on -> _ui.value = _ui.value.copy(listening = on) },
+        onSpeechStart = { hush(4_000) }
+    )
+
+    private val voice = VoiceOut(app) { speaking ->
+        main.post {
+            _ui.value = _ui.value.copy(talking = speaking)
+            if (speaking) ears.pause() else ears.resume()
+        }
+    }
+
     init {
-        val saved = prefs.getString("persona", "frech") ?: "frech"
-        _ui.value = _ui.value.copy(
-            persona = saved.takeIf { it in PERSONAS } ?: "frech"
-        )
+        voice.use(engine(_ui.value.samsungVoice))
     }
 
-    fun connectOfficialXiaozhi() {
-        if (_ui.value.xiaozhiBusy) return
-        activationJob?.cancel()
-        activationChallenge = ""
-        _ui.value = _ui.value.copy(activationCode = "", activationMessage = "", xiaozhiBusy = true, xiaozhiStatus = "Registriere Gerät beim offiziellen XIAOZHI-Dienst …", xiaozhiConnected = false)
-        viewModelScope.launch {
-            try {
-                val config = withContext(Dispatchers.IO) { otaClient.fetchConfiguration(deviceId(), clientId()) }
-                if (config.activationCode.isNotBlank()) {
-                    activationChallenge = config.activationChallenge
-                    if (activationChallenge.isBlank()) throw IllegalStateException("XIAOZHI lieferte keinen Aktivierungs-Challenge.")
-                    _ui.value = _ui.value.copy(activationCode = config.activationCode, activationMessage = config.activationMessage.ifBlank { "Melde dich auf xiaozhi.me an und gib den sechsstelligen Code bei deinem Gerät ein." }, xiaozhiStatus = "Warte auf die Verknüpfung in deinem XIAOZHI-Konto …", xiaozhiBusy = false)
-                    startActivationPolling()
-                } else if (config.mqtt != null || config.websocketUrl.isNotBlank()) {
-                    _ui.value = _ui.value.copy(activationCode = "", activationMessage = "", xiaozhiStatus = "XIAOZHI-Konfiguration erhalten", xiaozhiBusy = false)
-                    connectXiaozhi(config)
-                } else throw IllegalStateException("Der OTA-Dienst lieferte weder Aktivierungscode noch unterstützte Transport-Konfiguration.")
-            } catch (e: Exception) {
-                _ui.value = _ui.value.copy(xiaozhiBusy = false, xiaozhiStatus = "XIAOZHI-Registrierung fehlgeschlagen: ${e.message ?: "Unbekannter Fehler"}")
-            }
-        }
+    private fun engine(samsung: Boolean) = if (samsung) VoiceOut.SAMSUNG else null
+
+    fun hasSamsungVoice() = voice.hasSamsung()
+
+    fun setSamsungVoice(samsung: Boolean) {
+        prefs.edit().putBoolean("samsung", samsung).apply()
+        _ui.value = _ui.value.copy(samsungVoice = samsung)
+        voice.use(engine(samsung))
     }
 
-    private fun startActivationPolling() {
-        if (activationChallenge.isBlank() || activationJob?.isActive == true) return
-        activationJob = viewModelScope.launch {
-            var attempts = 0
-            while (isActive && attempts < 120) {
-                delay(3000)
-                attempts++
-                try {
-                    val activated = withContext(Dispatchers.IO) { otaClient.checkActivation(deviceId(), clientId(), activationChallenge) }
-                    if (activated) {
-                        _ui.value = _ui.value.copy(activationCode = "", activationMessage = "", xiaozhiBusy = true, xiaozhiStatus = "Gerät verknüpft. Lade Verbindung …")
-                        val config = withContext(Dispatchers.IO) { otaClient.fetchConfiguration(deviceId(), clientId()) }
-                        if (config.mqtt == null && config.websocketUrl.isBlank()) throw IllegalStateException("Keine MQTT- oder WebSocket-Konfiguration nach Aktivierung erhalten.")
-                        activationChallenge = ""
-                        _ui.value = _ui.value.copy(xiaozhiBusy = false, xiaozhiStatus = "Verbinde mit XIAOZHI …")
-                        connectXiaozhi(config)
-                        return@launch
-                    }
-                    _ui.value = _ui.value.copy(xiaozhiStatus = "Warte auf deine Eingabe auf xiaozhi.me … (Prüfung $attempts)")
-                } catch (e: Exception) {
-                    _ui.value = _ui.value.copy(xiaozhiStatus = "Aktivierungsprüfung fehlgeschlagen: ${e.message ?: "erneuter Versuch folgt"}")
-                    delay(7000)
-                }
-            }
-            if (isActive) _ui.value = _ui.value.copy(xiaozhiBusy = false, xiaozhiStatus = "Noch nicht verknüpft. Du kannst die Prüfung erneut starten.")
-        }
-    }
+    fun testVoice() = present(AIResponse("So klinge ich jetzt. Besser?", "happy", 0.7f))
 
-    fun checkOfficialActivation() {
-        activationJob?.cancel()
-        activationJob = null
-        if (activationChallenge.isBlank()) connectOfficialXiaozhi() else startActivationPolling()
-    }
+    fun apiKey(): String = prefs.getString("key", "") ?: ""
 
-    private fun connectXiaozhi(config: XiaozhiOtaClient.Configuration) {
-        val mqtt = config.mqtt
-        if (mqtt != null) {
-            xiaozhi.connectMqtt(mqtt, deviceId(), clientId())
-        } else {
-            xiaozhi.connect(config.websocketUrl, config.websocketToken, deviceId(), clientId())
-        }
-    }
-
-    private fun deviceId(): String {
-        val existing = prefs.getString("xiaozhi_device_id", null)
-        if (!existing.isNullOrBlank()) return existing
-        val generated = UUID.randomUUID().toString().replace("-", "").take(12)
-            .chunked(2).joinToString(":") { it.uppercase() }
-        prefs.edit().putString("xiaozhi_device_id", generated).apply()
-        return generated
-    }
-
-    private fun clientId(): String {
-        val existing = prefs.getString("xiaozhi_client_id", null)
-        if (!existing.isNullOrBlank()) return existing
-        val generated = UUID.randomUUID().toString()
-        prefs.edit().putString("xiaozhi_client_id", generated).apply()
-        return generated
+    fun saveApiKey(key: String) {
+        prefs.edit().putString("key", key.trim()).apply()
     }
 
     fun setPersona(value: String) {
-        val safe = value.takeIf { it in PERSONAS } ?: "frech"
-        prefs.edit().putString("persona", safe).apply()
-        _ui.value = _ui.value.copy(persona = safe)
+        prefs.edit().putString("persona", value).apply()
+        _ui.value = _ui.value.copy(persona = value)
     }
 
     fun start() {
-        foreground = true
         sensors.start()
-        xiaozhi.setForeground(true)
+        ears.startContinuous()
         ticker?.cancel()
         ticker = viewModelScope.launch {
             while (isActive) {
@@ -191,52 +110,66 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stop() {
-        foreground = false
         ticker?.cancel()
         sensors.stop()
-        xiaozhi.setForeground(false)
+        ears.stop()
+        voice.stop()
     }
 
+    /** Knopf: App unterbrechen und zuhören. */
     fun listen() {
-        if (_ui.value.listening) {
-            xiaozhi.stopListening()
-        } else {
-            xiaozhi.startListening()
-        }
+        buttonPressed = true
+        hush(15_000)
+        voice.stop()
+        _ui.value = _ui.value.copy(talking = false)
+        ears.restart()
     }
 
     fun onTouch(x: Float, y: Float, down: Boolean, moving: Boolean) {
         sensors.setTouch(x, y, down)
-        emotions.touch(x, y, down, moving, now())?.let { present(it) }
+        emotions.touch(x, y, down, moving, now())?.let {
+            if (!_ui.value.talking && !thinking) present(it)
+        }
     }
 
     private fun now() = SystemClock.elapsedRealtime()
 
+    private fun hush(ms: Long) {
+        quietUntil = maxOf(quietUntil, now() + ms)
+    }
+
     private fun feel() {
-        val busy = _ui.value.talking || now() < quietUntil
+        val busy = _ui.value.talking || thinking || now() < quietUntil
         emotions.update(_ui.value.sensors, now(), busy)?.let { present(it) }
+    }
+
+    private fun onUserSpoke(text: String) {
+        // Rauschen und Einwortfetzen ignorieren
+        if (_ui.value.talking || thinking || (!buttonPressed && text.trim().split(" ").size < 2)) return
+        buttonPressed = false
+        thinking = true
+        hush(20_000)
+        _ui.value = _ui.value.copy(heard = text)
+        viewModelScope.launch {
+            val reply = emotions.hear(text, now())
+                ?: brain.respond(text, _ui.value.sensors, history.takeLast(10))
+            history += "Du: $text"
+            history += "Ich: ${reply.text}"
+            thinking = false
+            hush(15_000)
+            present(reply)
+        }
     }
 
     private fun present(reply: AIResponse) {
         _ui.value = _ui.value.copy(face = reply)
-        quietUntil = maxOf(quietUntil, now() + 2500L)
-    }
-
-    private fun sensorSummary(): String {
-        val s = _ui.value.sensors
-        return "Licht ${s.lightLux.toInt()} Lux, Neigung ${s.tiltX.toInt()}°/${s.tiltY.toInt()}°, " +
-            "Geschwindigkeit ${s.speedKmh.toInt()} km/h, Schütteln ${"%.2f".format(s.shakeLevel)}, " +
-            "Lautstärke ${"%.2f".format(s.noiseLevel)}, Luftdruck ${"%.1f".format(s.pressure)} hPa, " +
-            "Kompass ${s.heading.toInt()}°."
+        if (voice.speak(reply.text, reply.speed, reply.pitch)) ears.pause()
     }
 
     override fun onCleared() {
         sensors.stop()
-        xiaozhi.shutdown()
+        ears.shutdown()
+        voice.shutdown()
         super.onCleared()
-    }
-
-    companion object {
-        private val PERSONAS = setOf("frech", "lieb", "chaotisch")
     }
 }

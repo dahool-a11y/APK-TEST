@@ -30,13 +30,14 @@ class VoiceIn(
 
     fun startContinuous() {
         running = true
+        paused = false
         listenOnce()
     }
 
     /** Stoppt das Zuhören, z. B. während die App spricht. Muss auf dem Hauptthread laufen. */
     fun pause() {
         paused = true
-        recognizer?.stopListening()
+        recognizer?.cancel()
         onListening(false)
         onLevel(0f)
     }

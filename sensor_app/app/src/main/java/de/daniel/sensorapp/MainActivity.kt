@@ -13,8 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.view.MotionEvent
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { vm.stop(); super.onPause() }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -43,16 +45,6 @@ fun AssistantScreen(vm: AssistantViewModel) {
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var speechReady by remember { mutableStateOf(false) }
-    val speech = remember { TextToSpeech(context) { speechReady = it == TextToSpeech.SUCCESS } }
-    DisposableEffect(speech) { onDispose { speech.stop(); speech.shutdown() } }
-    LaunchedEffect(speechReady, ui.activationCode) {
-        if (speechReady && ui.activationCode.length == 6) {
-            speech.language = Locale.GERMANY
-            speech.speak(ui.activationCode.toCharArray().joinToString(" "), TextToSpeech.QUEUE_FLUSH, null, "xiaozhi-activation")
-        }
-    }
-
     var settingsOpen by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateMessage by remember { mutableStateOf("Suche nach Updates …") }
@@ -121,20 +113,26 @@ fun AssistantScreen(vm: AssistantViewModel) {
 
     Column(
         Modifier.fillMaxSize().background(Color(brightness, brightness * 0.95f, brightness))
-            .verticalScroll(rememberScrollState()).padding(16.dp),
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Face(
             emotion = ui.face.emotion, intensity = ui.face.intensity, talking = ui.talking,
             lookX = s.tiltX / 45f, lookY = s.tiltY / 45f,
-            modifier = Modifier.fillMaxWidth().height(260.dp)
+            modifier = Modifier.fillMaxWidth().weight(1f).pointerInteropFilter { ev ->
+                vm.onTouch(
+                    ev.x, ev.y,
+                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
+                    moving = ev.action != MotionEvent.ACTION_DOWN
+                )
+                true
+            }
         )
         Text(ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
         if (ui.heard.isNotEmpty()) Text("Gehört: " + ui.heard, fontSize = 14.sp)
         Button(onClick = { vm.listen() }) {
-            Text(if (ui.listening) "Zuhören beenden" else "Mit XIAOZHI sprechen")
+            Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
         }
-        if (ui.xiaozhiConnected) Text("XIAOZHI ist verbunden.", fontSize = 12.sp)
         TextButton(onClick = { settingsOpen = true }, modifier = Modifier.padding(top = 12.dp)) {
             Text("⚙ Einstellungen")
         }
@@ -148,21 +146,25 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("XIAOZHI-Verbindung", style = MaterialTheme.typography.titleSmall)
-                Button(onClick = { vm.connectOfficialXiaozhi() }, enabled = !ui.xiaozhiBusy) {
-                    Text(if (ui.xiaozhiBusy) "XIAOZHI wird eingerichtet …" else "XIAOZHI-Gerät verbinden")
+                Text("Stimme", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { vm.setSamsungVoice(false) }) {
+                        Text(if (!ui.samsungVoice) "✓ System" else "System")
+                    }
+                    if (vm.hasSamsungVoice()) TextButton(onClick = { vm.setSamsungVoice(true) }) {
+                        Text(if (ui.samsungVoice) "✓ Samsung" else "Samsung")
+                    }
                 }
-                Text("Status: " + ui.xiaozhiStatus, fontSize = 12.sp)
-                if (ui.xiaozhiDiagnostic.isNotBlank()) {
-                    Text("Letzte Diagnose:", style = MaterialTheme.typography.titleSmall)
-                    Text(ui.xiaozhiDiagnostic, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                }
-                if (ui.activationCode.isNotBlank()) {
-                    Text("Gerätecode", fontSize = 13.sp)
-                    Text(ui.activationCode, fontSize = 30.sp)
-                    Text(ui.activationMessage, fontSize = 12.sp)
-                    Button(onClick = { vm.checkOfficialActivation() }) { Text("Aktivierung erneut prüfen") }
-                }
+                TextButton(onClick = { vm.testVoice() }) { Text("Hörprobe") }
+                Text("Sprachmodell", style = MaterialTheme.typography.titleSmall)
+                var key by remember { mutableStateOf(vm.apiKey()) }
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it; vm.saveApiKey(it) },
+                    label = { Text("Schlüssel: Groq oder OpenRouter") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
                 Text("Persönlichkeit", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch").forEach { (id, label) ->
