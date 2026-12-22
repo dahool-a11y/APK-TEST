@@ -27,6 +27,7 @@ data class UiState(
     val heard: String = "",
     val persona: String = "frech",
     val xiaozhiStatus: String = "Nicht verbunden",
+    val xiaozhiDiagnostic: String = "",
     val xiaozhiConnected: Boolean = false,
     val activationCode: String = "",
     val activationMessage: String = "",
@@ -63,8 +64,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
             _ui.value = _ui.value.copy(xiaozhiStatus = status, xiaozhiConnected = connected)
         },
         onError = { message ->
+            // Keep diagnostics separate from the transient connection status; onClosed may
+            // emit onStatus immediately after onError and must not hide the actual details.
             _ui.value = _ui.value.copy(
-                xiaozhiStatus = message,
+                xiaozhiDiagnostic = message,
                 face = AIResponse(message, "confused", 0.75f)
             )
         },
