@@ -47,7 +47,7 @@ class XiaozhiOtaClient {
                 JSONObject()
                     .put("mcp", true)
                     .put("mcp_20260728", true)
-                    .put("udp_probe", true)
+                    .put("udp_probe", false)
                     .put("aec", false)
                     .put("glyph_push", false)
             ))
