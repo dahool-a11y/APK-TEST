@@ -73,6 +73,9 @@ class XiaozhiClient(
     @Volatile private var peerCloseCode: Int? = null
     @Volatile private var peerCloseReason = ""
     @Volatile private var peerMessageSummary = ""
+    @Volatile private var requestIdentitySummary = ""
+    @Volatile private var helloPayloadSummary = ""
+    @Volatile private var responseServerSummary = ""
 
     fun isConnected(): Boolean = connected
 
@@ -90,6 +93,9 @@ class XiaozhiClient(
         peerCloseCode = null
         peerCloseReason = ""
         peerMessageSummary = ""
+        requestIdentitySummary = "Device-ID Format=${if (deviceId.matches(Regex("(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"))) "MAC" else "ungewoehnlich"}; Client-ID UUID=${runCatching { UUID.fromString(clientId); true }.getOrDefault(false)}; Token vorhanden=${token.isNotBlank()}"
+        helloPayloadSummary = ""
+        responseServerSummary = ""
         try {
             val request = Request.Builder()
                 .url(url.trim())
@@ -110,6 +116,9 @@ class XiaozhiClient(
             socket = http.newWebSocket(request, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     handshakeHttpCode = response.code
+                    responseServerSummary = listOf("Server" to response.header("Server"), "Subprotocol" to response.header("Sec-WebSocket-Protocol"))
+                        .filter { !it.second.isNullOrBlank() }
+                        .joinToString("; ") { "${it.first}=${it.second!!.take(80)}" }
                     handshakeStage = "WebSocket geöffnet (HTTP ${response.code}); sende hello"
                     val hello = JSONObject()
                         .put("type", "hello")
@@ -121,6 +130,7 @@ class XiaozhiClient(
                             .put("sample_rate", UPLINK_RATE)
                             .put("channels", 1)
                             .put("frame_duration", FRAME_DURATION_MS))
+                    helloPayloadSummary = "Hello: version=1; features=mcp,mcp_20260728; transport=websocket; audio=opus/${UPLINK_RATE}/1/${FRAME_DURATION_MS}ms"
                     helloSent = webSocket.send(hello.toString())
                     handshakeStage = if (helloSent) {
                         "hello gesendet; warte auf Server-hello"
@@ -223,7 +233,10 @@ class XiaozhiClient(
         val close = closeCode?.let { "Close-Code $it" } ?: "kein Close-Code"
         val reason = closeReason.takeIf { it.isNotBlank() }?.let { ", Grund: $it" }.orEmpty()
         val peerMessage = peerMessageSummary.takeIf { it.isNotBlank() }?.let { "; $it" }.orEmpty()
-        return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason$peerMessage"
+        val identity = requestIdentitySummary.takeIf { it.isNotBlank() }?.let { "; $it" }.orEmpty()
+        val hello = helloPayloadSummary.takeIf { it.isNotBlank() }?.let { "; $it" }.orEmpty()
+        val server = responseServerSummary.takeIf { it.isNotBlank() }?.let { "; $it" }.orEmpty()
+        return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason$identity$hello$server$peerMessage"
     }
 
     private fun handleText(webSocket: WebSocket, raw: String) {
