@@ -65,6 +65,13 @@ class XiaozhiClient(
     private var audioTrack: AudioTrack? = null
     private var sampleRate = DOWNLINK_RATE
     private var helloTimeout: Runnable? = null
+    // Safe handshake diagnostics; credentials and URL query values are never logged.
+    @Volatile private var handshakeStage = "Nicht gestartet"
+    @Volatile private var handshakeHttpCode: Int? = null
+    @Volatile private var helloSent = false
+    @Volatile private var serverHelloReceived = false
+    @Volatile private var peerCloseCode: Int? = null
+    @Volatile private var peerCloseReason = ""
 
     fun isConnected(): Boolean = connected
 
@@ -75,6 +82,12 @@ class XiaozhiClient(
             onError("Bitte zuerst die WebSocket-Adresse deines XIAOZHI-Servers eintragen.")
             return
         }
+        handshakeStage = "WebSocket-Verbindung wird vorbereitet"
+        handshakeHttpCode = null
+        helloSent = false
+        serverHelloReceived = false
+        peerCloseCode = null
+        peerCloseReason = ""
         try {
             val request = Request.Builder()
                 .url(url.trim())
@@ -94,6 +107,8 @@ class XiaozhiClient(
             onStatus("Verbinde mit XIAOZHI …", false)
             socket = http.newWebSocket(request, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
+                    handshakeHttpCode = response.code
+                    handshakeStage = "WebSocket geöffnet (HTTP ${response.code}); sende hello"
                     val hello = JSONObject()
                         .put("type", "hello")
                         .put("version", 1)
@@ -104,12 +119,18 @@ class XiaozhiClient(
                             .put("sample_rate", UPLINK_RATE)
                             .put("channels", 1)
                             .put("frame_duration", FRAME_DURATION_MS))
-                    webSocket.send(hello.toString())
+                    helloSent = webSocket.send(hello.toString())
+                    handshakeStage = if (helloSent) {
+                        "hello gesendet; warte auf Server-hello"
+                    } else {
+                        "WebSocket geöffnet, hello konnte nicht gesendet werden"
+                    }
 
                     val timeout = Runnable {
                         if (socket === webSocket && !connected) {
+                            handshakeStage = "Zeitüberschreitung nach hello; Server-hello nicht empfangen"
                             webSocket.cancel()
-                            onError("XIAOZHI hat den WebSocket-Handshake nicht innerhalb von 10 Sekunden bestätigt.")
+                            onError("XIAOZHI-Diagnose: ${diagnosticSummary()}. Innerhalb von 10 Sekunden kam kein Server-hello.")
                             onStatus("Handshake-Zeitüberschreitung", false)
                         }
                     }
@@ -118,6 +139,13 @@ class XiaozhiClient(
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    val messageType = try { JSONObject(text).optString("type") } catch (_: Exception) { "unbekannt" }
+                    if (messageType == "hello") {
+                        serverHelloReceived = true
+                        handshakeStage = "Server-hello empfangen"
+                    } else if (!serverHelloReceived) {
+                        handshakeStage = "Server-Nachricht vor hello (Typ: ${messageType.take(32)})"
+                    }
                     handleText(webSocket, text)
                 }
 
@@ -126,10 +154,11 @@ class XiaozhiClient(
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    // OkHttp reports 1005 when the peer sends an empty Close frame.
-                    // 1005 is a reserved local-only status and must never be echoed.
+                    peerCloseCode = code
+                    peerCloseReason = reason.take(120)
+                    handshakeStage = "Gegenseite sendet Close-Frame"
+                    // 1005 is a local-only status and must never be echoed.
                     if (code == 1005) {
-                        onError("XIAOZHI hat einen Close-Frame ohne Statuscode gesendet.")
                         webSocket.close(1000, "Peer sent empty close frame")
                     } else {
                         webSocket.close(code, reason)
@@ -138,17 +167,20 @@ class XiaozhiClient(
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     if (socket !== webSocket) return
+                    val stageAtClose = handshakeStage
+                    val summary = diagnosticSummary(code, reason)
                     connected = false
                     sessionId = null
                     stopCapture(false)
                     stopPlayback()
                     speaking = false
                     onSpeaking(false)
-                    if (!connected && code == 1005) {
-                        onError("XIAOZHI hat die Verbindung während des Handshakes ohne Close-Frame beendet (Code 1005). Prüfe Authentifizierung und Gerätefreigabe.")
-                        onStatus("Handshake fehlgeschlagen (Code 1005)", false)
+                    handshakeStage = "Verbindung geschlossen"
+                    if (code == 1005 || !serverHelloReceived) {
+                        onError("XIAOZHI-Verbindung beendet. ${summary}. Phase: ${stageAtClose}.")
+                        onStatus("Handshake fehlgeschlagen (Code ${code})", false)
                     } else {
-                        onStatus("XIAOZHI getrennt", false)
+                        onStatus("XIAOZHI getrennt (Code ${code})", false)
                     }
                 }
 
@@ -160,16 +192,27 @@ class XiaozhiClient(
                     stopPlayback()
                     speaking = false
                     onSpeaking(false)
-                    val httpDetail = response?.let { "HTTP ${it.code} ${it.message}".trim() }
+                    val httpDetail = response?.let {
+                        handshakeHttpCode = it.code
+                        "HTTP ${it.code} ${it.message}".trim()
+                    }
+                    handshakeStage = "WebSocket-Fehler"
                     val detail = httpDetail ?: "${t.javaClass.simpleName}: ${t.message ?: "Unbekannter Verbindungsfehler"}"
                     onStatus("Verbindung fehlgeschlagen", false)
-                    onError("XIAOZHI-Verbindung fehlgeschlagen: $detail")
+                    onError("XIAOZHI-Verbindung fehlgeschlagen: $detail. Phase: ${diagnosticSummary()}.")
                 }
             })
         } catch (e: Exception) {
             onStatus("Verbindung fehlgeschlagen", false)
             onError("XIAOZHI: ${e.message ?: "Ungültige Server-Adresse"}")
         }
+    }
+
+    private fun diagnosticSummary(closeCode: Int? = peerCloseCode, closeReason: String = peerCloseReason): String {
+        val http = handshakeHttpCode?.let { "HTTP $it" } ?: "HTTP-Status unbekannt"
+        val close = closeCode?.let { "Close-Code $it" } ?: "kein Close-Code"
+        val reason = closeReason.takeIf { it.isNotBlank() }?.let { ", Grund: $it" }.orEmpty()
+        return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason"
     }
 
     private fun handleText(webSocket: WebSocket, raw: String) {
