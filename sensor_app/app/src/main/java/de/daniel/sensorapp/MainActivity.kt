@@ -153,6 +153,10 @@ fun AssistantScreen(vm: AssistantViewModel) {
                     Text(if (ui.xiaozhiBusy) "XIAOZHI wird eingerichtet …" else "XIAOZHI-Gerät verbinden")
                 }
                 Text("Status: " + ui.xiaozhiStatus, fontSize = 12.sp)
+                if (ui.xiaozhiDiagnostic.isNotBlank()) {
+                    Text("Letzte Diagnose:", style = MaterialTheme.typography.titleSmall)
+                    Text(ui.xiaozhiDiagnostic, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
                 if (ui.activationCode.isNotBlank()) {
                     Text("Gerätecode", fontSize = 13.sp)
                     Text(ui.activationCode, fontSize = 30.sp)
