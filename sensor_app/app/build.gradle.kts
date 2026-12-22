@@ -3,21 +3,32 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 3
+
 android {
     namespace = "de.daniel.sensorapp"
     compileSdk = 34
-
     defaultConfig {
         applicationId = "de.daniel.sensorapp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = buildNumber
+        versionName = "0.3.$buildNumber"
     }
-
+    // A fixed signing key is required for in-place Android updates.
+    signingConfigs {
+        create("shared") {
+            storeFile = rootProject.file("../app/shared-debug.keystore")
+            storePassword = "balltest123"
+            keyAlias = "balltest"
+            keyPassword = "balltest123"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
+    }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
