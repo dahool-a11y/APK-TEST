@@ -10,6 +10,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import de.daniel.sensorapp.XiaozhiOtaClient
 import androidx.core.content.ContextCompat
 import io.github.jaredmdobson.concentus.OpusApplication
 import io.github.jaredmdobson.concentus.OpusDecoder
@@ -51,6 +52,7 @@ class XiaozhiClient(
         .build()
 
     @Volatile private var socket: WebSocket? = null
+    @Volatile private var mqttTransport: XiaozhiMqttUdpTransport? = null
     @Volatile private var sessionId: String? = null
     @Volatile private var connected = false
     @Volatile private var foreground = false
@@ -78,6 +80,33 @@ class XiaozhiClient(
     @Volatile private var responseServerSummary = ""
 
     fun isConnected(): Boolean = connected
+
+    fun connectMqtt(config: XiaozhiOtaClient.MqttConfiguration, deviceId: String, clientId: String) {
+        disconnect()
+        listeningWanted = true
+        handshakeStage = "MQTT-Verbindung wird vorbereitet"
+        val transport = XiaozhiMqttUdpTransport(
+            config = config,
+            onControl = { raw -> handleText(null, raw) },
+            onAudio = { packet -> if (speaking) playOpus(packet) },
+            onConnected = { id, rate ->
+                sessionId = id
+                setupPlayback(rate)
+                connected = true
+                serverHelloReceived = true
+                handshakeStage = "MQTT hello und UDP-Audiokanal bestätigt"
+                onStatus("Mit XIAOZHI verbunden (MQTT/UDP)", true)
+                if (foreground && listeningWanted) startListeningInternal()
+            },
+            onError = { message ->
+                if (!connected) onStatus("XIAOZHI-Verbindung fehlgeschlagen", false)
+                onError(message)
+            }
+        )
+        mqttTransport = transport
+        onStatus("Verbinde mit XIAOZHI über MQTT …", false)
+        transport.connect()
+    }
 
     fun connect(url: String, token: String, deviceId: String, clientId: String) {
         disconnect()
@@ -244,14 +273,14 @@ class XiaozhiClient(
         return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason$identity$hello$server$peerMessage"
     }
 
-    private fun handleText(webSocket: WebSocket, raw: String) {
+    private fun handleText(webSocket: WebSocket?, raw: String) {
         try {
             val json = JSONObject(raw)
             when (json.optString("type")) {
                 "hello" -> {
-                    if (json.optString("transport") != "websocket") {
-                        onError("Der Server hat einen anderen Transport als WebSocket bestätigt.")
-                        webSocket.close(1002, "Unexpected transport")
+                    if (webSocket == null || json.optString("transport") != "websocket") {
+                        onError("Unerwartete XIAOZHI-Hello-Nachricht für den aktiven Transport.")
+                        webSocket?.close(1002, "Unexpected transport")
                         return
                     }
                     helloTimeout?.let(mainHandler::removeCallbacks)
@@ -365,12 +394,12 @@ class XiaozhiClient(
             sendListenState("start")
             onListening(true)
 
-            val ws = socket ?: run {
+            if (socket == null && mqttTransport == null) {
                 stopCapture(false)
                 return
             }
             captureThread = Thread({
-                captureAudio(record, opus, ws)
+                captureAudio(record, opus)
             }, "XiaoZhi-Microphone").apply { start() }
         } catch (e: SecurityException) {
             onError("Kein Zugriff auf das Mikrofon: ${e.message}")
@@ -381,7 +410,7 @@ class XiaozhiClient(
         }
     }
 
-    private fun captureAudio(record: AudioRecord, opus: OpusEncoder, ws: WebSocket) {
+    private fun captureAudio(record: AudioRecord, opus: OpusEncoder) {
         val pcm = ShortArray(FRAME_SAMPLES)
         val packetBuffer = ByteArray(MAX_OPUS_PACKET)
         try {
@@ -401,8 +430,8 @@ class XiaozhiClient(
                 val encoded = opus.encode(
                     pcm, 0, FRAME_SAMPLES, packetBuffer, 0, packetBuffer.size
                 )
-                if (encoded > 0 && !ws.send(ByteString.of(*packetBuffer.copyOf(encoded)))) {
-                    throw IllegalStateException("WebSocket nimmt keine Audiodaten mehr an.")
+                if (encoded > 0 && !sendAudio(packetBuffer.copyOf(encoded))) {
+                    throw IllegalStateException("XIAOZHI nimmt keine Audiodaten mehr an.")
                 }
             }
         } catch (e: Exception) {
@@ -419,7 +448,18 @@ class XiaozhiClient(
             .put("state", state)
             .put("mode", "auto")
         sessionId?.let { message.put("session_id", it) }
-        socket?.send(message.toString())
+        sendControl(message.toString())
+    }
+
+    private fun sendControl(raw: String): Boolean {
+        val mqtt = mqttTransport
+        return if (mqtt != null) mqtt.publishControl(raw) else socket?.send(raw) == true
+    }
+
+    private fun sendAudio(packet: ByteArray): Boolean {
+        val mqtt = mqttTransport
+        return if (mqtt != null) mqtt.sendAudio(packet)
+        else socket?.send(ByteString.of(*packet)) == true
     }
 
     private fun stopCapture(sendStop: Boolean) {
@@ -501,7 +541,7 @@ class XiaozhiClient(
         decoder = null
     }
 
-    private fun handleMcp(webSocket: WebSocket, envelope: JSONObject) {
+    private fun handleMcp(webSocket: WebSocket?, envelope: JSONObject) {
         val payload = envelope.optJSONObject("payload") ?: return
         val method = payload.optString("method")
         val id = payload.opt("id") ?: return
@@ -602,7 +642,7 @@ class XiaozhiClient(
             .put("type", "mcp")
             .put("payload", responsePayload)
         sessionId?.let { response.put("session_id", it) }
-        webSocket.send(response.toString())
+        sendControl(response.toString())
     }
 
     fun disconnect() {
@@ -615,6 +655,9 @@ class XiaozhiClient(
         val old = socket
         socket = null
         old?.close(1000, "App disconnect")
+        val oldMqtt = mqttTransport
+        mqttTransport = null
+        oldMqtt?.disconnect(sendGoodbye = true)
         speaking = false
         stopPlayback()
         onSpeaking(false)
