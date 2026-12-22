@@ -90,6 +90,9 @@ class XiaozhiOtaClient {
         http.newCall(request).execute().use { response ->
             if (allowPending && response.code == 202) return null
             val text = response.body?.string().orEmpty()
+            if (allowPending && response.code != 200) {
+                throw IOException("Aktivierung erwartet HTTP 200, erhalten: ${response.code}${if (text.isBlank()) "" else ": ${text.take(240)}"}")
+            }
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code}${if (text.isBlank()) "" else ": ${text.take(240)}"}")
             }
