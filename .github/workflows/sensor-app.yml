@@ -6,6 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+
+# Serialize preview/stable publication so concurrent builds cannot delete or overwrite each other's release.
+concurrency:
+  group: sensor-app-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,20 +46,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Do not let an older queued build replace a newer branch head.
+          git fetch origin sensor-xiaozhi-clean
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Skipping release publication: this build is no longer the branch head."
+            exit 0
+          fi
+          TAG=sensor-xiaozhi-clean-latest
           cp app/build/outputs/apk/debug/app-debug.apk SensorAssistent-XIAOZHI.apk
-          gh release delete sensor-xiaozhi-clean-latest --cleanup-tag --yes || true
-          gh release create sensor-xiaozhi-clean-latest SensorAssistent-XIAOZHI.apk \
-            --title "Sensor-Assistent XIAOZHI Build ${{ github.run_number }}" \
-            --notes "versionCode=${GITHUB_RUN_NUMBER} · Commit ${GITHUB_SHA::7}" \
-            --prerelease
+          TITLE="Sensor-Assistent XIAOZHI Build ${{ github.run_number }}"
+          NOTES="versionCode=${GITHUB_RUN_NUMBER} · Commit ${GITHUB_SHA::7}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
+          gh release upload "$TAG" SensorAssistent-XIAOZHI.apk --clobber
       - name: Publish stable APK
         if: success() && github.ref == 'refs/heads/sensor-assistent'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          git fetch origin sensor-assistent
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Skipping stable release publication: this build is no longer the branch head."
+            exit 0
+          fi
+          TAG=sensor-latest
           cp app/build/outputs/apk/debug/app-debug.apk SensorAssistent.apk
-          gh release delete sensor-latest --cleanup-tag --yes || true
-          gh release create sensor-latest SensorAssistent.apk \
-            --title "Sensor-Assistent Build ${{ github.run_number }}" \
-            --notes "Commit ${GITHUB_SHA::7}" \
-            --prerelease
+          TITLE="Sensor-Assistent Build ${{ github.run_number }}"
+          NOTES="Commit ${GITHUB_SHA::7}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
+          gh release upload "$TAG" SensorAssistent.apk --clobber
