@@ -33,6 +33,27 @@ object AppUpdater {
         connection.setRequestProperty("Accept", "application/vnd.github+json")
         connection.setRequestProperty("User-Agent", "Sensor-Assistent-Android")
         try {
+            if (connection.responseCode == HttpURLConnection.HTTP_FORBIDDEN) {
+                connection.disconnect()
+                val page = URL("https://github.com/dahool-a11y/APK-TEST/releases/tag/sensor-xiaozhi-clean-latest")
+                    .openConnection() as HttpURLConnection
+                page.connectTimeout = 12_000
+                page.readTimeout = 12_000
+                page.setRequestProperty("User-Agent", "Sensor-Assistent-Android")
+                try {
+                    if (page.responseCode != HttpURLConnection.HTTP_OK)
+                        error("GitHub verweigert auch den Release-Seitenzugriff (HTTP ${page.responseCode}).")
+                    val html = page.inputStream.bufferedReader().use { it.readText() }
+                    val code = Regex("versionCode=(\\\\d+)")
+                        .find(html)?.groupValues?.get(1)?.toLong()
+                        ?: error("GitHub-Seite enthält keine Versionsnummer.")
+                    val assetPath = Regex("""href="([^"]*/releases/download/[^"]*/SensorAssistent-XIAOZHI\\.apk)"""")
+                        .find(html)?.groupValues?.get(1)
+                        ?: error("GitHub-Seite enthält keine passende APK-Datei.")
+                    val assetUrl = if (assetPath.startsWith("http")) assetPath else "https://github.com" + assetPath
+                    return@withContext UpdateInfo(code, assetUrl.replace("&amp;", "&"))
+                } finally { page.disconnect() }
+            }
             if (connection.responseCode != HttpURLConnection.HTTP_OK)
                 error("GitHub antwortet mit HTTP " + connection.responseCode)
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
@@ -59,6 +80,7 @@ object AppUpdater {
         val apk = File(dir, "update.apk")
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "Sensor-Assistent-Android")
         connection.connectTimeout = 15_000
         connection.readTimeout = 45_000
         try {
