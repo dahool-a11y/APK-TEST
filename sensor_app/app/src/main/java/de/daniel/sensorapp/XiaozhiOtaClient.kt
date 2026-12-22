@@ -18,7 +18,8 @@ class XiaozhiOtaClient {
         val activationCode: String = "",
         val activationMessage: String = "",
         val websocketUrl: String = "",
-        val websocketToken: String = ""
+        val websocketToken: String = "",
+        val activationChallenge: String = ""
     )
 
     private val http = OkHttpClient.Builder()
@@ -54,13 +55,14 @@ class XiaozhiOtaClient {
             activationCode = activation?.optString("code").orEmpty(),
             activationMessage = activation?.optString("message").orEmpty(),
             websocketUrl = websocket?.optString("url").orEmpty(),
-            websocketToken = websocket?.optString("token").orEmpty()
+            websocketToken = websocket?.optString("token").orEmpty(),
+            activationChallenge = activation?.optString("challenge").orEmpty()
         )
     }
 
     /** HTTP 202 means pending; HTTP 200 means the account binding is complete. */
-    fun checkActivation(deviceId: String, clientId: String): Boolean {
-        post("${OTA_URL}activate", JSONObject(), deviceId, clientId, allowPending = true)
+    fun checkActivation(deviceId: String, clientId: String, challenge: String): Boolean {
+        post("${OTA_URL}activate", JSONObject().put("challenge", challenge), deviceId, clientId, allowPending = true)
             ?: return false
         return true
     }
