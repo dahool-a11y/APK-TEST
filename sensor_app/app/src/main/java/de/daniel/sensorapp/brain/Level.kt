@@ -24,53 +24,150 @@ fun reading(gx: Float, gy: Float, gz: Float, flipped: Boolean): Reading {
     }
 }
 
+/** Was die Waage gerade über das Handy weiß. */
+data class Measure(
+    val off: Float,
+    val side: Float = 0f,          // > 0: rechts höher, nur auf der Kante
+    val rotation: Float = 0f,
+    val shake: Float = 0f,
+    val portrait: Boolean = false,
+    val faceDown: Boolean = false,
+    val dark: Boolean = false,
+    val charging: Boolean = false,
+    val falls: Int = 0,
+    val hits: Int = 0
+)
+
 /** Entscheidet, wann und wie im Wasserwaagen-Modus gelästert wird. */
 class LevelJudge(private val random: Random = Random.Default) {
+    private val bags = mutableMapOf<String, MutableList<String>>()
+    private val since = mutableMapOf<String, Long>()
+    private val said = mutableMapOf<String, Long>()
     private var nextInsult = 0L
+    private var startTime = 0L
     private var levelSince = -1L
     private var praised = false
+    private var holdSaid = false
+    private var everLevel = false
     private var insults = 0
-    private var last = ""
+    private var falls = 0
+    private var hits = 0
+    private var lastChat = -100_000L
 
-    fun start(now: Long): AIResponse {
-        nextInsult = now + 7000
+    fun start(now: Long, falls: Int = 0, hits: Int = 0): AIResponse {
+        since.clear()
+        said.clear()
+        this.falls = falls
+        this.hits = hits
+        startTime = now
+        nextInsult = now + 8000
         levelSince = -1
         praised = false
+        holdSaid = false
+        everLevel = false
         insults = 0
-        return say("WAAGE_START", "1", "annoyed", 0f)
+        return say("START", "annoyed")
     }
 
-    fun end(): AIResponse = say("WAAGE_ENDE", "1", "annoyed", 0f)
+    fun end(): AIResponse = say("ENDE", "annoyed")
 
-    fun update(off: Float, now: Long): AIResponse? {
-        if (off <= 0.6f) {
+    fun calibrated(): AIResponse = say("NULL", "annoyed")
+
+    /** Gerede des Users, das kein Befehl ist. */
+    fun talkBack(text: String, now: Long): AIResponse? {
+        val t = text.lowercase()
+        val mean = listOf("blöd", "dumm", "doof", "arsch", "scheiß", "idiot", "klappe", "fresse", "fick").any { it in t }
+        if (mean) return say("KONTER", "angry")
+        if (t.split(" ").size < 3 || now - lastChat < 20_000) return null
+        lastChat = now
+        return say("GELABER", "annoyed")
+    }
+
+    /** busy = App oder User spricht gerade. Dann wird nur bei Sturz oder Schlag dazwischengerufen. */
+    fun update(m: Measure, now: Long, busy: Boolean = false): AIResponse? {
+        val fell = m.falls > falls
+        val hit = m.hits > hits
+        falls = m.falls
+        hits = m.hits
+        if (fell || (hit && now - (said["SCHLAG"] ?: -100_000L) > 4000)) {
+            val name = if (fell) "FALL" else "SCHLAG"
+            said[name] = now
+            nextInsult = now + 8000
+            return say(name, "angry")
+        }
+        // Erst eine Pause, nachdem jemand gesprochen hat, damit Befehle durchkommen
+        if (busy) {
+            nextInsult = max(nextInsult, now + 5000)
+            return null
+        }
+
+        var wrong = false
+        fun problem(name: String, on: Boolean, after: Long, every: Long, emotion: String): AIResponse? {
+            if (!on) {
+                since.remove(name)
+                return null
+            }
+            val start = since.getOrPut(name) { now }
+            if (now - start < after || now - (said[name] ?: -100_000L) < every) return null
+            said[name] = now
+            nextInsult = now + 8000
+            return say(name, emotion, off = m.off)
+        }
+        val problems = listOf<() -> AIResponse?>(
+            { problem("UNTEN", m.faceDown, 1500, 9000, "angry") },
+            { problem("SCHUETTELN", m.shake > 0.55f, 500, 8000, "angry") },
+            { problem("HOCHKANT", m.portrait, 2000, 9000, "annoyed") },
+            { problem("EXTREM", !m.portrait && !m.faceDown && m.off > 35f, 2000, 12000, "surprised") },
+            { problem("ZAPPELN", m.rotation > 0.25f, 3000, 12000, "annoyed") },
+            { problem("DUNKEL", m.dark, 2000, 45_000, "annoyed") },
+            { problem("KABEL", m.charging, 3000, 600_000, "annoyed") }
+        )
+        for (check in problems) check()?.let { return it }
+        // Bei falscher Haltung zählt der Messwert nicht
+        wrong = m.faceDown || m.portrait
+
+        if (!wrong && m.off <= 0.6f) {
             if (levelSince < 0) levelSince = now
             if (!praised && now - levelSince >= 2000) {
                 praised = true
+                everLevel = true
+                holdSaid = false
                 insults = 0
-                return say("WAAGE_LOT", "1", "happy", off)
+                return say(if (now - startTime < 10_000) "LOT_SCHNELL" else "LOT", "happy")
+            }
+            if (praised && !holdSaid && now - levelSince >= 12_000) {
+                holdSaid = true
+                return say("LOT_HALTEN", "annoyed")
             }
             return null
         }
         levelSince = -1
-        if (praised && off > 1.5f) {
+        if (wrong) return null
+        if (praised) {
+            if (m.off <= 1.5f) return null
             praised = false
-            nextInsult = now + 6000
-            return say("WAAGE_VERLOREN", "1", "angry", off)
+            nextInsult = now + 8000
+            return say("VERLOREN", "angry")
         }
-        if (praised || now < nextInsult) return null
-        nextInsult = now + 7000
-        if (off <= 2f) return say("WAAGE_KNAPP", "1", "annoyed", off)
+        if (now < nextInsult) return null
+        nextInsult = now + 8000
+        if (!everLevel && now - startTime > 60_000 && now - (said["LANGE"] ?: -100_000L) > 60_000) {
+            said["LANGE"] = now
+            return say("LANGE", "angry")
+        }
+        if (m.off <= 2f) return say("KNAPP", "annoyed", off = m.off)
         insults++
-        val level = if (insults <= 2) 1 else if (insults <= 4) 2 else 3
-        return say("WAAGE_SCHIEF", "$level", if (level == 1) "annoyed" else "angry", off)
+        if (insults % 3 == 2 && m.side != 0f) return say(if (m.side > 0) "RECHTS" else "LINKS", "annoyed", off = m.off)
+        val level = if (insults <= 2) 1 else if (insults <= 5) 2 else 3
+        return say("SCHIEF", if (level == 1) "annoyed" else "angry", level, m.off)
     }
 
-    private fun say(section: String, key: String, emotion: String, off: Float): AIResponse {
-        val pool = Phrases.get(section, key)
-        val choices = pool.filter { it != last }.ifEmpty { pool }
-        last = if (choices.isEmpty()) "Schief." else choices[random.nextInt(choices.size)]
+    /** Zieht Sprüche wie aus einem Beutel: erst wiederholen, wenn alle dran waren. */
+    private fun say(name: String, emotion: String, level: Int = 1, off: Float = 0f): AIResponse {
+        val bag = bags.getOrPut("$name$level") { mutableListOf() }
+        if (bag.isEmpty()) bag.addAll(Phrases.get("WAAGE_$name", "$level").shuffled(random))
+        val line = bag.removeLastOrNull() ?: "Schief."
         val grad = max(1, off.roundToInt())
-        return AIResponse(last.replace("{grad}", "$grad"), emotion, 0.9f, speed = 1.05f, pitch = 0.9f)
+        return AIResponse(line.replace("{grad}", "$grad"), emotion, 0.9f, speed = 1.05f, pitch = 0.9f)
     }
 }

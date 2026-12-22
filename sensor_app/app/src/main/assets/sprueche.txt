@@ -249,23 +249,97 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 3: Es reicht! Rede mit deinem Toaster! | Unverschämtheit! Ich bin beleidigt.
 
 # ===== WASSERWAAGEN-MODUS (derb, unzensiert) ===== Platzhalter: {grad}
+
 # Modus gestartet
 [WAAGE_START]
-1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife.
-# deutlich schief: 1 = erste Sprüche, 3 = völlig eskaliert
+1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife. | Messmodus. Gott steh der armen Wand bei. | Du und ein Werkzeug. Was soll da schon schiefgehen? Alles, du Vogel. | Na, wieder Heimwerkerkönig spielen, du Baumarkt-Praktikant?
+
+# schief, erste Sprüche
 [WAAGE_SCHIEF]
-1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp?
-2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße.
-3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an!
-# fast im Lot (unter 2 Grad)
+1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt.
+2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage.
+3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung!
+
+# rechte Seite zu hoch
+[WAAGE_RECHTS]
+1: Rechts ist zu hoch, du Pfeife. Runter damit. | Rechts runter! Das andere Rechts, du Trottel. | Die rechte Seite hängt in den Wolken, {grad} Grad, du Blindgänger.
+
+# linke Seite zu hoch
+[WAAGE_LINKS]
+1: Links ist zu hoch, du Depp. Runter. | Links runter! Links ist da, wo dein Daumen rechts ist, du Genie. | Die linke Seite steht {grad} Grad hoch, du Schiefgucker.
+
+# fast im Lot
 [WAAGE_KNAPP]
-1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume.
-# im Lot gehalten
+1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso.
+
+# 2 Sekunden im Lot
 [WAAGE_LOT]
-1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was.
-# war im Lot und wurde wieder verstellt
+1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was. | Gerade. Markier es, bevor dein Talent wieder verschwindet. | Passt. Selbst ein blindes Huhn findet mal ein Korn. | Perfekt. Ich bin fassungslos, du Glückspilz.
+
+# Lot in den ersten 10 Sekunden
+[WAAGE_LOT_SCHNELL]
+1: Sofort gerade? Du hast doch beschissen. | Beim ersten Versuch. Das passiert dir nie wieder, genieß es, du Angeber.
+
+# lange im Lot gehalten
+[WAAGE_LOT_HALTEN]
+1: Immer noch gerade. Jetzt bohr endlich, du Träumer. | Willst du einen Orden? Mach den verdammten Strich! | Du hältst still. Bist du eingepennt, du Schlafmütze?
+
+# war im Lot und wurde verstellt
 [WAAGE_VERLOREN]
-1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel.
+1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant?
+
+# Handy wird unruhig in der Hand gehalten
+[WAAGE_ZAPPELN]
+1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann.
+
+# Handy wird hochkant gehalten
+[WAAGE_HOCHKANT]
+1: Quer! Querformat, du Genie! | Du hältst mich hochkant. Hast du je eine Wasserwaage gesehen, du Banause? | Dreh mich, du Trottel. Lange Kante nach unten. | Falsch rum. Wie kann man ein Rechteck falsch halten?
+
+# Display nach unten
+[WAAGE_UNTEN]
+1: Ich liege auf dem Gesicht, du Arsch. Wie soll ich da was anzeigen? | Display nach oben, du Vollpfosten! | Tolle Messung. Die Tischplatte sieht sie, du nicht.
+
+# mehr als 35 Grad schief
+[WAAGE_EXTREM]
+1: {grad} Grad! Das ist keine Schräge, das ist eine Skischanze! | Misst du gerade ein Dach oder bist du besoffen? | {grad} Grad. Stehst du überhaupt noch aufrecht, du Schluckspecht?
+
+# fallen gelassen
+[WAAGE_FALL]
+1: Du hast mich FALLEN GELASSEN, du verfickter Grobmotoriker! | Aaah! Butterfinger! Nicht mal festhalten kannst du! | Runtergeknallt. Wie dein Heimwerker-Ruf, du Niete. | Wenn das Display Risse hat, ist das deine Schuld, du Trampeltier!
+
+# Stoß oder Schlag
+[WAAGE_SCHLAG]
+1: Aua! Ich bin kein Hammer, du Neandertaler! | Haust du mit mir Nägel rein, du Schwachkopf? | Gegen die Wand geknallt. Feinmotorik eines Presslufthammers. | Hör auf, mich anzustoßen, du Rempler!
+
+# wird geschüttelt
+[WAAGE_SCHUETTELN]
+1: Schütteln macht es nicht gerader, du Depp! | Das ist eine Waage, kein Cocktailshaker! | Was wird das, Wutanfall? Weil du zu blöd zum Messen bist?
+
+# dunkel beim Messen
+[WAAGE_DUNKEL]
+1: Du misst im Dunkeln? Erklärt einiges, du Maulwurf. | Mach Licht, du Höhlenmensch. Oder misst du nach Gefühl?
+
+# Ladekabel steckt beim Messen
+[WAAGE_KABEL]
+1: Mit Ladekabel messen? Das zieht mich schief, du Schlauberger. | Zieh das Kabel ab, du Pfuscher, oder häng gleich die Steckdose mit auf.
+
+# eine Minute ohne Erfolg
+[WAAGE_LANGE]
+1: Eine Minute und nichts. Ein neuer Rekord an Unfähigkeit. | Andere haben in der Zeit ein Regal gebaut, du Schnecke. | Gib auf. Ernsthaft. Das wird nichts mit dir und der Waagerechten. | Soll ich dir ein Pappstück zum Unterlegen empfehlen, du Bastelversager?
+
+# du beschimpfst die Waage
+[WAAGE_KONTER]
+1: Selber! Und dein Regal hängt trotzdem schief. | Große Klappe, krumme Bilder. | Beleidige mich ruhig, gerade wird davon nichts, du Jammerlappen. | Das war alles? Meine Oma flucht besser, und die misst auch besser.
+
+# du redest beim Messen dazwischen
+[WAAGE_GELABER]
+1: Weniger labern, mehr messen. | Mit wem quatschst du? Die Wand ist immer noch schief. | Erzähl das deiner Wasserwaage aus dem Baumarkt. Oh, das bin ich.
+
 # Modus beendet
 [WAAGE_ENDE]
-1: Endlich vorbei. Lern mal was Richtiges, du Heimwerker-Attrappe. | Waage aus. Deine Wände tun mir leid, du Pfuscher.
+1: Endlich vorbei. Lern mal was Richtiges, du Heimwerker-Attrappe. | Waage aus. Deine Wände tun mir leid, du Pfuscher. | Fertig? Fertig mit den Nerven bin ich. | Tschüss. Und lass die Bohrmaschine liegen.
+
+# kalibriert
+[WAAGE_NULL]
+1: Genullt. Wehe, die Unterlage war schief, du Schlaumeier. | Neuer Nullpunkt. Wenn jetzt alles krumm wird, warst du das.

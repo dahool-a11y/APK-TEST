@@ -17,6 +17,7 @@ import java.util.Locale
 class VoiceIn(
     private val context: Context,
     private val onText: (String) -> Unit,
+    private val onPartial: (String) -> Unit = {},
     private val onLevel: (Float) -> Unit,
     private val onListening: (Boolean) -> Unit,
     private val onSpeechStart: () -> Unit = {}
@@ -80,13 +81,18 @@ class VoiceIn(
                 }
                 restartLater()
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (!paused) {
+                    partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()?.let(onPartial)
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.GERMAN.toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         }
         rec.startListening(intent)

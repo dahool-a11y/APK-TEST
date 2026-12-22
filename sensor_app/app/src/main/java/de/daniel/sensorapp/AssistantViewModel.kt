@@ -11,6 +11,8 @@ import de.daniel.sensorapp.brain.AIResponse
 import de.daniel.sensorapp.brain.CloudBrain
 import de.daniel.sensorapp.brain.EmotionEngine
 import de.daniel.sensorapp.brain.LevelJudge
+import de.daniel.sensorapp.brain.Measure
+import kotlin.math.abs
 import de.daniel.sensorapp.brain.Reading
 import de.daniel.sensorapp.brain.reading
 import de.daniel.sensorapp.brain.Phrases
@@ -65,6 +67,8 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     private val ears = VoiceIn(
         app,
         onText = { text -> onUserSpoke(text) },
+        // Befehle schon beim Teilergebnis ausführen, nicht erst am Satzende
+        onPartial = { text -> if (_ui.value.level != null) command(text) },
         onLevel = { level -> sensors.setNoise(level) },
         onListening = { on -> _ui.value = _ui.value.copy(listening = on) },
         onSpeechStart = { hush(4_000) }
@@ -86,7 +90,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     fun startLevel() {
         if (_ui.value.level != null) return
         _ui.value = _ui.value.copy(level = currentReading(), heard = "")
-        present(judge.start(now()))
+        present(judge.start(now(), _ui.value.sensors.falls, _ui.value.sensors.hits))
     }
 
     fun stopLevel() {
@@ -112,7 +116,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         val r = rawReading()
         val key = if (r.flat) "flat" else "edge"
         prefs.edit().putFloat(key + "X", r.x).putFloat(key + "Y", r.y).apply()
-        present(AIResponse("Genullt. Wehe, die Unterlage war schief, du Schlaumeier.", "annoyed", 0.8f))
+        present(judge.calibrated())
     }
 
     /** Sprachbefehle für die Wasserwaage. */
@@ -120,9 +124,9 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         val t = text.lowercase()
         val level = _ui.value.level != null
         val named = "wasserwaage" in t || "wasser waage" in t
+        val quit = Regex("(fertig|beenden|\\bstopp?\\b|\\bschluss\\b|\\bende\\b|\\bnormal|waage aus)").containsMatchIn(t)
         when {
-            level && ((named && listOf("aus", "ende", "stop").any { Regex("\\b$it").containsMatchIn(t) }) ||
-                listOf("fertig", "normal", "beenden").any { it in t }) -> stopLevel()
+            level && quit -> stopLevel()
             level && listOf("kalibrier", "nullen").any { it in t } -> calibrate()
             !level && named -> startLevel()
             else -> return false
@@ -216,7 +220,20 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.level != null) {
             val r = currentReading()
             _ui.value = _ui.value.copy(level = r)
-            if (!_ui.value.talking) judge.update(r.off, now())?.let { present(it) }
+            val s = _ui.value.sensors
+            val measure = Measure(
+                off = r.off,
+                side = if (r.flat) 0f else r.x,
+                rotation = s.rotation,
+                shake = s.shakeLevel,
+                portrait = abs(s.gy) > abs(s.gx) + 3f && abs(s.gy) > abs(s.gz),
+                faceDown = s.faceDown,
+                dark = s.lightLux in 0f..9f,
+                charging = s.charging == true,
+                falls = s.falls,
+                hits = s.hits
+            )
+            judge.update(measure, now(), busy = _ui.value.talking || now() < quietUntil)?.let { present(it) }
             return
         }
         val busy = _ui.value.talking || thinking || now() < quietUntil
@@ -225,7 +242,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onUserSpoke(text: String) {
         if (command(text)) return
-        if (_ui.value.level != null) return
+        if (_ui.value.level != null) {
+            if (!_ui.value.talking) judge.talkBack(text, now())?.let { present(it) }
+            return
+        }
         // Rauschen und Einwortfetzen ignorieren
         if (_ui.value.talking || thinking || (!buttonPressed && text.trim().split(" ").size < 2)) return
         buttonPressed = false

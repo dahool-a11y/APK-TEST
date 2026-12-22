@@ -1,6 +1,8 @@
 package de.daniel.sensorapp
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +23,16 @@ private val Green = Color(0xFF39E07A)
 
 /** Querformat: oben das Gesicht, darunter Libelle, Gradzahl und der aktuelle Spruch. */
 @Composable
-fun LevelScreen(ui: UiState) {
+fun LevelScreen(ui: UiState, onExit: () -> Unit) {
     val r = ui.level ?: return
     val color = if (r.off <= 0.6f) Green else Blue
 
-    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { onExit() }) }
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Face(
             emotion = ui.face.emotion, intensity = ui.face.intensity, talking = ui.talking,
             lookX = r.x / 15f, lookY = -r.y / 15f,
@@ -57,5 +64,6 @@ fun LevelScreen(ui: UiState) {
         }
         Text("%.1f°".format(r.off), color = color, fontSize = 34.sp)
         Text(ui.face.text, color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center)
+        Text("„Fertig“ sagen oder lange drücken", color = Color(0xFF555555), fontSize = 11.sp)
     }
 }
