@@ -140,11 +140,13 @@ class LevelAudioTest {
         val ids = (1..24).map { clipId(j.update(Measure(8f), it * 9000L)!!)!! }
         assertTrue(ids.take(5).none { LevelAudio.clips.getValue(it).ratedOnly })
         assertTrue(ids[6] in setOf("A03", "A07", "A34", "A36", "A39", "A01"))
-        val stage3 = ids.drop(7)
         val expected = setOf(
             "A08", "A15", "A56",
             "A05", "A09", "A10", "A14", "A17", "A18", "A20", "A26", "A29", "A30", "A35"
         )
+        val schiEF = setOf("A04", "A06", "A21", "A22", "A23", "A31") + expected
+        // LANGE (alle 60 s) läuft parallel; die ersten fünf SCHIEF-Antworten sind Stufe 1/2.
+        val stage3 = ids.filter { it in schiEF }.drop(5)
         assertEquals(expected, stage3.toSet())
     }
 

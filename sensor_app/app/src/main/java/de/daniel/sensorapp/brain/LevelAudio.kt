@@ -56,17 +56,26 @@ class LevelAudio(private val random: Random = Random.Default) {
 
         val bagKey = "$key|${if (ratedR) "r" else "n"}"
         val bag = bags.getOrPut(bagKey) { mutableListOf() }
-        if (bag.isEmpty()) {
-            ids.forEach { pick -> repeat(pick.weight.coerceAtLeast(1)) { bag += pick.id } }
-            bag.shuffle(random)
-        }
         val avoid = last[trigger]
-        var index = bag.indexOfFirst { id -> id != avoid && TWINS[id] != avoid }
-        if (index < 0) index = 0
+        val allowed: (String) -> Boolean = { id -> id != avoid && TWINS[id] != avoid }
+        if (bag.isEmpty()) fill(bag, ids)
+        var index = bag.indexOfFirst(allowed)
+        if (index < 0) {
+            // Im Restbeutel liegt nur noch die direkte Dublette bzw. Wiederholung: neu mischen.
+            bag.clear()
+            fill(bag, ids)
+            index = bag.indexOfFirst(allowed)
+            if (index < 0) index = 0
+        }
         val id = bag.removeAt(index)
         bag.removeAll { it == id }
         last[trigger] = id
         return clips[id]
+    }
+
+    private fun fill(bag: MutableList<String>, ids: List<Pick>) {
+        ids.forEach { pick -> repeat(pick.weight.coerceAtLeast(1)) { bag += pick.id } }
+        bag.shuffle(random)
     }
 
     private fun candidates(key: String, ratedR: Boolean): List<Pick> =

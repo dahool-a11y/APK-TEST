@@ -159,7 +159,7 @@ class VoiceOut(
     }
 
     fun shutdown() {
-        stopClip(notify = false)
+        stopClip()
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -189,7 +189,7 @@ class VoiceOut(
         onSpeakingChanged(false)
     }
 
-    private fun stopClip(notify: Boolean = true) {
+    private fun stopClip() {
         mouth.removeCallbacks(mouthTick)
         val player = clipPlayer
         clipPlayer = null
@@ -203,7 +203,7 @@ class VoiceOut(
             } catch (_: Exception) {
             }
             onAudioLevel(0f)
-            if (notify) onSpeakingChanged(false)
+            onSpeakingChanged(false)
         }
     }
 }
