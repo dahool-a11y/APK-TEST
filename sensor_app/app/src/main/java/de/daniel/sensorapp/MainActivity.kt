@@ -130,7 +130,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
     ) {
         Face(
             emotion = ui.face.emotion, intensity = ui.face.intensity, talking = ui.talking,
-            lookX = s.tiltX / 45f, lookY = s.tiltY / 45f,
+            lookX = s.tiltX / 45f, lookY = s.tiltY / 45f, mouthLevel = ui.mouthLevel,
             modifier = Modifier.fillMaxWidth().weight(1f).pointerInteropFilter { ev ->
                 vm.onTouch(
                     ev.x, ev.y,
