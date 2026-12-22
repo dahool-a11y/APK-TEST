@@ -2,6 +2,7 @@ package de.daniel.sensorapp.voice
 
 import de.daniel.sensorapp.XiaozhiOtaClient
 import org.eclipse.paho.client.mqttv3.IMqttActionListener
+import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.IMqttToken
 import org.eclipse.paho.client.mqttv3.MqttAsyncClient
 import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
@@ -77,7 +78,7 @@ internal class XiaozhiMqttUdpTransport(
                     }
                 }
 
-                override fun deliveryComplete(token: IMqttToken?) = Unit
+                override fun deliveryComplete(token: IMqttDeliveryToken?) = Unit
             })
 
             val options = MqttConnectOptions().apply {
@@ -187,7 +188,7 @@ internal class XiaozhiMqttUdpTransport(
             try {
                 val packet = DatagramPacket(buffer, buffer.size)
                 socket.receive(packet)
-                if (packet.length < 16 || packet.data[packet.offset].toInt() and 0xff != 1) continue
+                if (packet.length < 16 || (packet.data[packet.offset].toInt() and 0xff) != 1) continue
                 val offset = packet.offset
                 val header = packet.data.copyOfRange(offset, offset + 16)
                 val headerView = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
