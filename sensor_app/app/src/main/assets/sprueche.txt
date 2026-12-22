@@ -256,25 +256,25 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # schief, erste Sprüche
 [WAAGE_SCHIEF]
-1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt.
-2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage.
-3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung!
+1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt. | Schief! | Viel zu schief! | Alter, nein! | Andere Richtung! | Bist du blind? | Was machst du da? | Nein, du Genie! | Das ist doch nicht gerade! | Falsche Richtung, du Held! | Einmal die Augen aufmachen! | Das wird ja immer schlimmer! | Du hältst mich wohl für einen Frisbee?
+2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage. | Immer noch schief! | Alter, bist du dumm? | Dreh andersrum! | Nicht DA lang! | Das Gegenteil, du Nase! | Konzentrier dich! | Ich sagte ANDERSRUM! | Willst du mich verarschen? | So wird das heute nichts! | Selbst eine Kartoffel trifft besser!
+3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung! | Katastrophe! | Komplett daneben! | Ich geb's auf! | Lass es einfach! | Du bist echt beratungsresistent! | Das ist schiefer als dein Lebensplan! | Hör auf, es wird peinlich! | Ich brauche einen kompetenten Menschen. Sofort!
 
 # rechte Seite zu hoch
 [WAAGE_RECHTS]
-1: Rechts ist zu hoch, du Pfeife. Runter damit. | Rechts runter! Das andere Rechts, du Trottel. | Die rechte Seite hängt in den Wolken, {grad} Grad, du Blindgänger.
+1: Rechts ist zu hoch, du Pfeife. Runter damit. | Rechts runter! Das andere Rechts, du Trottel. | Die rechte Seite hängt in den Wolken, {grad} Grad, du Blindgänger. | Rechts runter! | Rechts! Das andere rechts! | Ein Stück nach unten! | Rechte Seite senken! | Alter, rechts! Nicht links! | Runter mit der rechten Seite, du Künstler!
 
 # linke Seite zu hoch
 [WAAGE_LINKS]
-1: Links ist zu hoch, du Depp. Runter. | Links runter! Links ist da, wo dein Daumen rechts ist, du Genie. | Die linke Seite steht {grad} Grad hoch, du Schiefgucker.
+1: Links ist zu hoch, du Depp. Runter. | Links runter! Links ist da, wo dein Daumen rechts ist, du Genie. | Die linke Seite steht {grad} Grad hoch, du Schiefgucker. | Links runter! | Links! Dein anderes Links! | Ein Stück nach unten! | Linke Seite senken! | Alter, links! Nicht rechts! | Runter mit der linken Seite, du Spezialist!
 
 # fast im Lot
 [WAAGE_KNAPP]
-1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso.
+1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso. | Fast! | Noch 'n Stück! | Ein Mü noch! | Millimeter! | Ganz langsam! | Bisschen zurück! | Nicht übertreiben! | Vorsicht, Alter! | Noch ein Hauch! | Da lang! | Stopp! Fast da! | Nicht zittern! | Ruhige Hand! | Noch ein winziges Stück! | Jetzt bloß nicht verkacken! | Du bist nah dran, mein Großer! | Fast im Lot, du Wackelpudding!
 
 # 2 Sekunden im Lot
 [WAAGE_LOT]
-1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was. | Gerade. Markier es, bevor dein Talent wieder verschwindet. | Passt. Selbst ein blindes Huhn findet mal ein Korn. | Perfekt. Ich bin fassungslos, du Glückspilz.
+1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was. | Gerade. Markier es, bevor dein Talent wieder verschwindet. | Passt. Selbst ein blindes Huhn findet mal ein Korn. | Perfekt. Ich bin fassungslos, du Glückspilz. | LOOOOT! | Perfekt! | Jawoll, mein Meister! | Sauber, du Maschine! | Ich bin stolz auf dich! | Du kannst es ja doch! | Mein Held! | Wunderschön gerade! | Ich liebe dich, du Winkel-Gott! | Das war großartig! | Respekt! Damit habe ich nicht gerechnet! | Du bist mein Lieblingshandwerker!
 
 # Lot in den ersten 10 Sekunden
 [WAAGE_LOT_SCHNELL]
@@ -286,15 +286,15 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 
 # war im Lot und wurde verstellt
 [WAAGE_VERLOREN]
-1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant?
+1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant? | NEIN! Es war gerade! | Alter! Was soll das? | Du warst SO nah! | Alles wieder schief! | Finger weg, du Grobmotoriker! | Gerade eben warst du mein Held! | Ich nehme alles zurück! | Unsere Liebe ist vorbei! | Nicht schon wieder, du Zappelphilipp! | Du hast es ruiniert!
 
 # Handy wird unruhig in der Hand gehalten
 [WAAGE_ZAPPELN]
-1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann.
+1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann. | Stillhalten! | Nicht wackeln! | Ruhige Hand, Alter! | Du zitterst wie Espenlaub! | Halt doch mal still! | Ich messe, ich tanze nicht! | Weniger Bewegung, mehr Präzision! | Du bist kein Presslufthammer!
 
 # Handy wird hochkant gehalten
 [WAAGE_HOCHKANT]
-1: Quer! Querformat, du Genie! | Du hältst mich hochkant. Hast du je eine Wasserwaage gesehen, du Banause? | Dreh mich, du Trottel. Lange Kante nach unten. | Falsch rum. Wie kann man ein Rechteck falsch halten?
+1: Quer! Querformat, du Genie! | Du hältst mich hochkant. Hast du je eine Wasserwaage gesehen, du Banause? | Dreh mich, du Trottel. Lange Kante nach unten. | Falsch rum. Wie kann man ein Rechteck falsch halten? | Querformat, du Genie! | Dreh mich! | Nicht hochkant! | Lange Kante nach unten! | Falsch herum, Alter! | Quer! Q-U-E-R! | Ich bin keine Fernbedienung!
 
 # Display nach unten
 [WAAGE_UNTEN]
