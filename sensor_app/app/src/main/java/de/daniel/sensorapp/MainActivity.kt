@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sensors
@@ -134,37 +133,5 @@ fun AssistantScreen(vm: AssistantViewModel) {
         )
     }
 
-    if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("XIAOZHI-Serververbindung") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Trage die WebSocket-Adresse und falls nötig das Token deines XIAOZHI-kompatiblen Servers ein.")
-                    OutlinedTextField(
-                        value = server,
-                        onValueChange = { server = it },
-                        label = { Text("WebSocket-URL (wss://…)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = token,
-                        onValueChange = { token = it },
-                        label = { Text("Token (falls erforderlich)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.connectXiaozhi(server, token)
-                    showSettings = false
-                }) { Text("Speichern und verbinden") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Abbrechen") }
-            }
-        )
-    }
+
 }
