@@ -72,6 +72,7 @@ class XiaozhiClient(
     @Volatile private var serverHelloReceived = false
     @Volatile private var peerCloseCode: Int? = null
     @Volatile private var peerCloseReason = ""
+    @Volatile private var peerMessageSummary = ""
 
     fun isConnected(): Boolean = connected
 
@@ -88,6 +89,7 @@ class XiaozhiClient(
         serverHelloReceived = false
         peerCloseCode = null
         peerCloseReason = ""
+        peerMessageSummary = ""
         try {
             val request = Request.Builder()
                 .url(url.trim())
@@ -112,7 +114,7 @@ class XiaozhiClient(
                     val hello = JSONObject()
                         .put("type", "hello")
                         .put("version", 1)
-                        .put("features", JSONObject().put("mcp", true))
+                        .put("features", JSONObject().put("mcp", true).put("mcp_20260728", true))
                         .put("transport", "websocket")
                         .put("audio_params", JSONObject()
                             .put("format", "opus")
@@ -144,7 +146,15 @@ class XiaozhiClient(
                         serverHelloReceived = true
                         handshakeStage = "Server-hello empfangen"
                     } else if (!serverHelloReceived) {
-                        handshakeStage = "Server-Nachricht vor hello (Typ: ${messageType.take(32)})"
+                        val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+                        val errorObject = json.optJSONObject("error")
+                        val detail = json.optString("message")
+                            .ifBlank { errorObject?.optString("message").orEmpty() }
+                            .ifBlank { json.optString("error") }
+                            .take(120)
+                        peerMessageSummary = "Server-Nachricht vor hello: Typ=${messageType.take(32)}" +
+                            if (detail.isBlank()) "" else "; Meldung=$detail"
+                        handshakeStage = peerMessageSummary
                     }
                     handleText(webSocket, text)
                 }
@@ -212,7 +222,8 @@ class XiaozhiClient(
         val http = handshakeHttpCode?.let { "HTTP $it" } ?: "HTTP-Status unbekannt"
         val close = closeCode?.let { "Close-Code $it" } ?: "kein Close-Code"
         val reason = closeReason.takeIf { it.isNotBlank() }?.let { ", Grund: $it" }.orEmpty()
-        return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason"
+        val peerMessage = peerMessageSummary.takeIf { it.isNotBlank() }?.let { "; $it" }.orEmpty()
+        return "$http; $close; hello gesendet: $helloSent; Server-hello empfangen: $serverHelloReceived$reason$peerMessage"
     }
 
     private fun handleText(webSocket: WebSocket, raw: String) {
