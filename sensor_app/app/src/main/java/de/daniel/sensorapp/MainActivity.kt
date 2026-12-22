@@ -186,7 +186,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 )
                 Text("Persönlichkeit", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch").forEach { (id, label) ->
+                    listOf("frech" to "Frech", "lieb" to "Lieb", "chaotisch" to "Chaotisch", "rated_r" to "Rated R").forEach { (id, label) ->
                         TextButton(onClick = { vm.setPersona(id) }) {
                             Text(if (ui.persona == id) "✓ " + label else label)
                         }
