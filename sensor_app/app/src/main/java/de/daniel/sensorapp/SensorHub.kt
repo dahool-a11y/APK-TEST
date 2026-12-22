@@ -147,6 +147,8 @@ class SensorHub(
                 update {
                     it.copy(
                         tiltX = tiltX, tiltY = tiltY, shakeLevel = shake,
+                        // Geglättet, damit die Wasserwaage nicht zappelt
+                        gx = it.gx * 0.85f + x * 0.15f, gy = it.gy * 0.85f + y * 0.15f, gz = it.gz * 0.85f + z * 0.15f,
                         hits = it.hits + hit, falls = it.falls + fall, faceDown = z < -8.5f
                     )
                 }

@@ -10,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import de.daniel.sensorapp.brain.AIResponse
 import de.daniel.sensorapp.brain.CloudBrain
 import de.daniel.sensorapp.brain.EmotionEngine
+import de.daniel.sensorapp.brain.LevelJudge
+import de.daniel.sensorapp.brain.Reading
+import de.daniel.sensorapp.brain.reading
 import de.daniel.sensorapp.brain.Phrases
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,7 +33,8 @@ data class UiState(
     val listening: Boolean = false,
     val heard: String = "",
     val persona: String = "frech",
-    val samsungVoice: Boolean = false
+    val samsungVoice: Boolean = false,
+    val level: Reading? = null          // gesetzt = Wasserwaagen-Modus
 )
 
 /** Verbindet Sensoren, Gehirn, Stimme und Gehör. Während die App spricht, hört sie nicht zu. */
@@ -74,6 +78,57 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var weatherJob: Job? = null
+    private val judge = LevelJudge()
+
+    /** Vom Bildschirm gemeldet: Oberkante zeigt nach rechts. */
+    var flipped = false
+
+    fun startLevel() {
+        if (_ui.value.level != null) return
+        _ui.value = _ui.value.copy(level = currentReading(), heard = "")
+        present(judge.start(now()))
+    }
+
+    fun stopLevel() {
+        if (_ui.value.level == null) return
+        _ui.value = _ui.value.copy(level = null)
+        hush(8_000)
+        present(judge.end())
+    }
+
+    private fun rawReading(): Reading {
+        val s = _ui.value.sensors
+        return reading(s.gx, s.gy, s.gz, flipped)
+    }
+
+    private fun currentReading(): Reading {
+        val r = rawReading()
+        val key = if (r.flat) "flat" else "edge"
+        return r.copy(x = r.x - prefs.getFloat(key + "X", 0f), y = r.y - prefs.getFloat(key + "Y", 0f))
+    }
+
+    /** Aktuelle Lage als gerade merken (gleicht Kamerahöcker und Sensorfehler aus). */
+    fun calibrate() {
+        val r = rawReading()
+        val key = if (r.flat) "flat" else "edge"
+        prefs.edit().putFloat(key + "X", r.x).putFloat(key + "Y", r.y).apply()
+        present(AIResponse("Genullt. Wehe, die Unterlage war schief, du Schlaumeier.", "annoyed", 0.8f))
+    }
+
+    /** Sprachbefehle für die Wasserwaage. */
+    private fun command(text: String): Boolean {
+        val t = text.lowercase()
+        val level = _ui.value.level != null
+        val named = "wasserwaage" in t || "wasser waage" in t
+        when {
+            level && ((named && listOf("aus", "ende", "stop").any { Regex("\\b$it").containsMatchIn(t) }) ||
+                listOf("fertig", "normal", "beenden").any { it in t }) -> stopLevel()
+            level && listOf("kalibrier", "nullen").any { it in t } -> calibrate()
+            !level && named -> startLevel()
+            else -> return false
+        }
+        return true
+    }
 
     init {
         Phrases.load(app.assets.open("sprueche.txt").bufferedReader().use { it.readText() })
@@ -145,6 +200,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onTouch(x: Float, y: Float, down: Boolean, moving: Boolean) {
         sensors.setTouch(x, y, down)
+        if (_ui.value.level != null) return
         emotions.touch(x, y, down, moving, now())?.let {
             if (!_ui.value.talking && !thinking) present(it)
         }
@@ -157,11 +213,19 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun feel() {
+        if (_ui.value.level != null) {
+            val r = currentReading()
+            _ui.value = _ui.value.copy(level = r)
+            if (!_ui.value.talking) judge.update(r.off, now())?.let { present(it) }
+            return
+        }
         val busy = _ui.value.talking || thinking || now() < quietUntil
         emotions.update(_ui.value.sensors, now(), busy)?.let { present(it) }
     }
 
     private fun onUserSpoke(text: String) {
+        if (command(text)) return
+        if (_ui.value.level != null) return
         // Rauschen und Einwortfetzen ignorieren
         if (_ui.value.talking || thinking || (!buttonPressed && text.trim().split(" ").size < 2)) return
         buttonPressed = false

@@ -247,3 +247,25 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 1: Na, das war ja charmant. | Sagt der, der mit seinem Handy redet.
 2: Pass auf, was du sagst. | Ich merke mir das.
 3: Es reicht! Rede mit deinem Toaster! | Unverschämtheit! Ich bin beleidigt.
+
+# ===== WASSERWAAGEN-MODUS (derb, unzensiert) ===== Platzhalter: {grad}
+# Modus gestartet
+[WAAGE_START]
+1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife.
+# deutlich schief: 1 = erste Sprüche, 3 = völlig eskaliert
+[WAAGE_SCHIEF]
+1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp?
+2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße.
+3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an!
+# fast im Lot (unter 2 Grad)
+[WAAGE_KNAPP]
+1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume.
+# im Lot gehalten
+[WAAGE_LOT]
+1: Heilige Scheiße, gerade! Ein Unfall, oder? | Im Lot. Wer hat dir geholfen, du Hochstapler? | Waagerecht. Ich kotze, du kannst ja doch was.
+# war im Lot und wurde wieder verstellt
+[WAAGE_VERLOREN]
+1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel.
+# Modus beendet
+[WAAGE_ENDE]
+1: Endlich vorbei. Lern mal was Richtiges, du Heimwerker-Attrappe. | Waage aus. Deine Wände tun mir leid, du Pfuscher.

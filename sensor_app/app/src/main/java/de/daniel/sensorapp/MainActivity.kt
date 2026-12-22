@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,17 @@ fun AssistantScreen(vm: AssistantViewModel) {
     val s = ui.sensors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val activity = context as? android.app.Activity
+    val leveling = ui.level != null
+    LaunchedEffect(leveling) {
+        activity?.requestedOrientation =
+            if (leveling) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        view.keepScreenOn = leveling
+    }
+    SideEffect { vm.flipped = view.display?.rotation == android.view.Surface.ROTATION_270 }
+
     var settingsOpen by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateMessage by remember { mutableStateOf("Suche nach Updates …") }
@@ -110,8 +122,9 @@ fun AssistantScreen(vm: AssistantViewModel) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Color.Black)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    if (leveling) LevelScreen(ui) else Column(
+        Modifier.fillMaxSize()
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -129,12 +142,12 @@ fun AssistantScreen(vm: AssistantViewModel) {
         )
         Text(ui.face.text, fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(8.dp))
         if (ui.heard.isNotEmpty()) Text("Gehört: " + ui.heard, fontSize = 14.sp, color = Color.Gray)
-        Button(onClick = { vm.listen() }) {
-            Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
-        }
-        TextButton(onClick = { settingsOpen = true }, modifier = Modifier.padding(top = 12.dp)) {
-            Text("⚙ Einstellungen")
-        }
+    }
+    // Nur ein kleines, blasses Zahnrad in der Ecke
+    Text(
+        "⚙", color = Color(0xFF444444), fontSize = 16.sp,
+        modifier = Modifier.align(Alignment.TopEnd).clickable { settingsOpen = true }.padding(14.dp)
+    )
     }
 
     if (settingsOpen) AlertDialog(
@@ -145,6 +158,13 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Button(onClick = {
+                    settingsOpen = false
+                    if (leveling) vm.stopLevel() else vm.startLevel()
+                }) { Text(if (leveling) "Wasserwaage beenden" else "Wasserwaage starten") }
+                if (leveling) TextButton(onClick = { settingsOpen = false; vm.calibrate() }) { Text("Jetzt nullen") }
+                Text("Sprachbefehle: „Wasserwaage“, „Kalibrieren“, „Fertig“", fontSize = 12.sp)
+                Button(onClick = { settingsOpen = false; vm.listen() }) { Text("Unterbrechen und zuhören") }
                 Text("Stimme", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { vm.setSamsungVoice(false) }) {

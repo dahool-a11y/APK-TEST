@@ -16,6 +16,9 @@ data class SensorState(
     val touchY: Float = 0f,
     val touching: Boolean = false,
     val noiseLevel: Float = 0f,
+    val gx: Float = 0f,
+    val gy: Float = 0f,
+    val gz: Float = 9.81f,
     val hits: Int = 0,               // Zähler Schläge
     val falls: Int = 0,              // Zähler freier Fall
     val steps: Int = 0,
