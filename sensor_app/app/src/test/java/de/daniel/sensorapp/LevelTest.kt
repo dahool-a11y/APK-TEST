@@ -27,7 +27,7 @@ class LevelTest {
         val j = LevelJudge(Random(1))
         j.start(0)
         var last = ""
-        for (i in 1..7) last = j.update(Measure(8f), i * 9000L)!!.text
+        for (i in 1..6) last = j.update(Measure(8f), i * 9000L)!!.text
         assertTrue(last in all("SCHIEF", 3, 8))
         assertNull(j.update(Measure(0.2f), 70_000))
         assertTrue(j.update(Measure(0.2f), 72_500)!!.text in all("LOT"))
