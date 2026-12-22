@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +20,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -66,10 +73,21 @@ fun AssistantScreen(vm: AssistantViewModel) {
     val s = ui.sensors
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val bg = Color(brightness, brightness * 0.95f, brightness)
+    val context = LocalContext.current
+    var speechReady by remember { mutableStateOf(false) }
+    val speech = remember { TextToSpeech(context) { status -> speechReady = status == TextToSpeech.SUCCESS } }
+    DisposableEffect(speech) { onDispose { speech.stop(); speech.shutdown() } }
+    LaunchedEffect(speechReady, ui.activationCode) {
+        if (speechReady && ui.activationCode.length == 6) {
+            speech.language = Locale.GERMANY
+            val spokenCode = ui.activationCode.toCharArray().joinToString(" ")
+            speech.speak("Dein XIAOZHI Aktivierungscode lautet: $spokenCode", TextToSpeech.QUEUE_FLUSH, null, "xiaozhi-activation")
+        }
+    }
 
 
     Column(
-        Modifier.fillMaxSize().background(bg).padding(16.dp),
+        Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Face(
@@ -78,7 +96,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
             talking = ui.talking,
             lookX = s.tiltX / 45f,
             lookY = s.tiltY / 45f,
-            modifier = Modifier.weight(1f).fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(220.dp)
         )
         Text(text = ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
         if (ui.heard.isNotEmpty()) Text("Gehört: ${ui.heard}", fontSize = 14.sp)
