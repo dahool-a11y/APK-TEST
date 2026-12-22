@@ -2,16 +2,13 @@ package de.daniel.sensorapp
 
 import android.Manifest
 import android.os.Bundle
-import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,11 +18,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,9 +66,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
     val s = ui.sensors
     val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val bg = Color(brightness, brightness * 0.95f, brightness)
-    var showSettings by remember { mutableStateOf(false) }
-    var server by remember { mutableStateOf(vm.xiaozhiUrl()) }
-    var token by remember { mutableStateOf(vm.xiaozhiToken()) }
+
 
     Column(
         Modifier.fillMaxSize().background(bg).padding(16.dp),
@@ -85,14 +78,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
             talking = ui.talking,
             lookX = s.tiltX / 45f,
             lookY = s.tiltY / 45f,
-            modifier = Modifier.weight(1f).fillMaxWidth().pointerInteropFilter { ev ->
-                vm.onTouch(
-                    ev.x, ev.y,
-                    down = ev.action != MotionEvent.ACTION_UP && ev.action != MotionEvent.ACTION_CANCEL,
-                    moving = ev.action != MotionEvent.ACTION_DOWN
-                )
-                true
-            }
+            modifier = Modifier.weight(1f).fillMaxWidth()
         )
         Text(text = ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
         if (ui.heard.isNotEmpty()) Text("Gehört: ${ui.heard}", fontSize = 14.sp)
@@ -102,27 +88,17 @@ fun AssistantScreen(vm: AssistantViewModel) {
         }
 
         Text("XIAOZHI: ${ui.xiaozhiStatus}", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-        Button(onClick = { vm.connectOfficialXiaozhi() }) {
-            Text("Mit offiziellem XIAOZHI verbinden")
+        Button(onClick = { vm.connectOfficialXiaozhi() }, enabled = !ui.xiaozhiBusy) {
+            Text(if (ui.xiaozhiBusy) "XIAOZHI wird eingerichtet …" else "XIAOZHI-Gerät verbinden")
         }
         if (ui.activationCode.isNotBlank()) {
-            Text("Aktivierungscode: ${ui.activationCode}", fontSize = 24.sp)
+            Text("Dein Gerätecode", fontSize = 14.sp)
+            Text(ui.activationCode, fontSize = 34.sp)
             Text(ui.activationMessage, fontSize = 13.sp)
-            Text("Öffne xiaozhi.me, melde dich an und füge diesen Code hinzu.", fontSize = 12.sp)
-            Button(onClick = { vm.checkOfficialActivation() }) {
-                Text("Aktivierung prüfen")
-            }
+            Text("Die App wartet automatisch auf die Verknüpfung.", fontSize = 12.sp)
+            TextButton(onClick = { vm.checkOfficialActivation() }) { Text("Erneut prüfen") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = {
-                server = vm.xiaozhiUrl()
-                token = vm.xiaozhiToken()
-                showSettings = true
-            }) { Text("Server einrichten") }
-            TextButton(onClick = { vm.connectXiaozhi() }) {
-                Text(if (ui.xiaozhiConnected) "Neu verbinden" else "Verbinden")
-            }
-        }
+        if (ui.xiaozhiConnected) Text("Gerät ist mit XIAOZHI verbunden.", fontSize = 13.sp)
 
         Text("Mein Charakter", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
