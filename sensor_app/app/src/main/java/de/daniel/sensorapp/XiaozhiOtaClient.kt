@@ -62,7 +62,9 @@ class XiaozhiOtaClient {
 
     /** HTTP 202 means pending; HTTP 200 means the account binding is complete. */
     fun checkActivation(deviceId: String, clientId: String, challenge: String): Boolean {
-        post("${OTA_URL}activate", JSONObject().put("challenge", challenge), deviceId, clientId, allowPending = true)
+        // Activation-Version 1 does not send the challenge in the request body.
+        // The challenge is used by v2 only together with a provisioned serial/HMAC proof.
+        val response = post("${OTA_URL}activate", JSONObject(), deviceId, clientId, allowPending = true)
             ?: return false
         return true
     }
