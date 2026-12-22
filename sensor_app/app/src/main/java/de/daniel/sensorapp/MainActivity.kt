@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.RECORD_AUDIO))
-        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { AssistantScreen(vm) } } }
+        permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACTIVITY_RECOGNITION))
+        setContent { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { AssistantScreen(vm) } } }
     }
     override fun onResume() { super.onResume(); vm.start() }
     override fun onPause() { vm.stop(); super.onPause() }
@@ -42,7 +42,6 @@ class MainActivity : ComponentActivity() {
 fun AssistantScreen(vm: AssistantViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sensors
-    val brightness = (s.lightLux / 500f).coerceIn(0.08f, 1f)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var settingsOpen by remember { mutableStateOf(false) }
@@ -112,7 +111,7 @@ fun AssistantScreen(vm: AssistantViewModel) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(brightness, brightness * 0.95f, brightness))
+        Modifier.fillMaxSize().background(Color.Black)
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -128,8 +127,8 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 true
             }
         )
-        Text(ui.face.text, fontSize = 20.sp, modifier = Modifier.padding(8.dp))
-        if (ui.heard.isNotEmpty()) Text("Gehört: " + ui.heard, fontSize = 14.sp)
+        Text(ui.face.text, fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(8.dp))
+        if (ui.heard.isNotEmpty()) Text("Gehört: " + ui.heard, fontSize = 14.sp, color = Color.Gray)
         Button(onClick = { vm.listen() }) {
             Text(if (ui.listening) "Ich höre zu …" else "Sprich mit mir")
         }
@@ -176,6 +175,8 @@ fun AssistantScreen(vm: AssistantViewModel) {
                 Text("Sensorwerte", style = MaterialTheme.typography.titleSmall)
                 Text("Neigung %.0f° / %.0f° · Schütteln %.2f · Licht %.0f lx · Lautstärke %.2f"
                     .format(s.tiltX, s.tiltY, s.shakeLevel, s.lightLux.coerceAtLeast(0f), s.noiseLevel), fontSize = 11.sp)
+                Text("Akku ${s.battery} % · ${s.phoneTemp} °C · ${s.speedKmh.toInt()} km/h · Schritte ${s.steps} · Wetter ${s.outsideTemp ?: "?"} °C",
+                    fontSize = 11.sp)
                 Text("App-Update", style = MaterialTheme.typography.titleSmall)
                 Text("Installierte Version: " + AppUpdater.installedVersionName(context), fontSize = 12.sp)
                 Text(updateMessage, fontSize = 12.sp)

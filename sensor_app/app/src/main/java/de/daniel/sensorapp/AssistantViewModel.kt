@@ -10,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import de.daniel.sensorapp.brain.AIResponse
 import de.daniel.sensorapp.brain.CloudBrain
 import de.daniel.sensorapp.brain.EmotionEngine
+import de.daniel.sensorapp.brain.Phrases
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import de.daniel.sensorapp.voice.VoiceIn
 import de.daniel.sensorapp.voice.VoiceOut
 import kotlinx.coroutines.Job
@@ -70,7 +73,10 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var weatherJob: Job? = null
+
     init {
+        Phrases.load(app.assets.open("sprueche.txt").bufferedReader().use { it.readText() })
         voice.use(engine(_ui.value.samsungVoice))
     }
 
@@ -100,9 +106,20 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     fun start() {
         sensors.start()
         ears.startContinuous()
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            while (isActive) {
+                val s = _ui.value.sensors
+                val w = if (s.latitude != null && s.longitude != null)
+                    withContext(Dispatchers.IO) { Weather.fetch(s.latitude, s.longitude) } else null
+                if (w != null) sensors.setWeather(w.first, w.second)
+                delay(if (w != null) 900_000L else 10_000L)
+            }
+        }
         ticker?.cancel()
         ticker = viewModelScope.launch {
             while (isActive) {
+                sensors.poll()
                 feel()
                 delay(500)
             }
@@ -111,6 +128,7 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stop() {
         ticker?.cancel()
+        weatherJob?.cancel()
         sensors.stop()
         ears.stop()
         voice.stop()

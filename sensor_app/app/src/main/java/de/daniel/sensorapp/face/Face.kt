@@ -6,16 +6,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-/**
- * Gesicht im WALL-E-Stil: zwei große runde Augen mit Pupille, die dem Blick folgen,
- * Blinzeln und Stimmung über Augenform und Brauen. Nur Darstellung, keine Logik.
- */
+private val Blue = Color(0xFF29C5F6)
+
+/** Flaches Gesicht wie auf einem kleinen OLED-Display: blaue Augen und Mund auf Schwarz. */
 @Composable
 fun Face(
     emotion: String,
@@ -25,78 +26,92 @@ fun Face(
     lookY: Float,
     modifier: Modifier = Modifier
 ) {
-    val blink by rememberInfiniteTransition(label = "blink").animateFloat(
+    val loop = rememberInfiniteTransition(label = "face")
+    val blink by loop.animateFloat(
         initialValue = 1f, targetValue = 1f,
         animationSpec = infiniteRepeatable(keyframes {
-            durationMillis = 4500
-            1f at 0; 1f at 4200; 0.08f at 4320; 1f at 4450
-        }), label = "blinkValue"
+            durationMillis = 4200
+            1f at 0; 1f at 3950; 0.06f at 4060; 1f at 4170
+        }), label = "blink"
     )
-    val bob by rememberInfiniteTransition(label = "bob").animateFloat(
-        initialValue = -1f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bobValue"
-    )
-    val mouthAnim by rememberInfiniteTransition(label = "mouth").animateFloat(
+    val beat by loop.animateFloat(
         initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(160, easing = LinearEasing), RepeatMode.Reverse),
-        label = "mouthValue"
+        animationSpec = infiniteRepeatable(tween(150, easing = LinearEasing), RepeatMode.Reverse),
+        label = "beat"
     )
-
-    val frame = Color(0xFF2B2B2B)
-    val lensColor = when (emotion) {
-        "happy" -> Color(0xFFBFE8FF)
-        "surprised" -> Color(0xFFFFF3C4)
-        "annoyed" -> Color(0xFFFFE0B2)
-        "angry" -> Color(0xFFFF8A80)
-        "scared" -> Color(0xFFE1D5F5)
-        "love" -> Color(0xFFF8BBD0)
-        "sad" -> Color(0xFFCFD8DC)
-        else -> Color(0xFFE3F2FD)
-    }
-    val k = intensity.coerceIn(0.5f, 1.3f)
+    // Weiche Übergänge zwischen den Stimmungen
+    val wide by animateFloatAsState(
+        when (emotion) { "surprised", "love" -> 1.12f; "scared" -> 0.8f; else -> 1f }, label = "wide"
+    )
+    val tall by animateFloatAsState(
+        when (emotion) { "surprised" -> 1.3f; "scared" -> 0.85f; "annoyed" -> 0.5f; "angry" -> 0.8f; "sad" -> 0.85f; else -> 1f },
+        label = "tall"
+    )
+    val slant by animateFloatAsState(
+        when (emotion) { "angry" -> 1f; "sad", "scared" -> -0.8f; else -> 0f }, label = "slant"
+    )
+    val smile by animateFloatAsState(
+        when (emotion) { "happy", "love" -> 1f; else -> 0f }, label = "smile"
+    )
+    val px by animateFloatAsState(lookX.coerceIn(-1f, 1f), label = "lookX")
+    val py by animateFloatAsState(lookY.coerceIn(-1f, 1f), label = "lookY")
 
     Canvas(modifier.fillMaxSize()) {
-        // Bei Angst zittert das ganze Gesicht
-        val cx = size.width / 2 + if (emotion == "scared") (mouthAnim - 0.5f) * 30f * k else 0f
-        val cy = size.height / 2 + bob * size.height * 0.01f
-        val eyeR = minOf(size.width * 0.24f, size.height * 0.2f) * k
-        val eyeDx = eyeR * 1.15f
-        val eyeY = cy - size.height * 0.08f
-        val squint = when (emotion) { "happy" -> 0.82f; "sad" -> 0.9f; "annoyed" -> 0.78f; "angry" -> 0.68f; "love" -> 0.85f; else -> 1f }
-        val eyeH = eyeR * squint * blink
+        val unit = minOf(size.width, size.height * 1.2f)
+        val shiver = if (emotion == "scared") (beat - 0.5f) * unit * 0.04f else 0f
+        val cx = size.width / 2 + px * unit * 0.07f + shiver
+        val cy = size.height * 0.4f + py * unit * 0.05f
+        val w = unit * 0.3f * wide
+        val h = unit * 0.34f * tall * blink * intensity.coerceIn(0.85f, 1.1f)
+        val gap = unit * 0.2f
 
         listOf(-1f, 1f).forEach { side ->
-            val ex = cx + side * eyeDx
-            // Rahmen (dunkel) und Linse (hell)
-            drawOval(frame, Offset(ex - eyeR, eyeY - eyeH - 8f), Size(eyeR * 2, eyeH * 2 + 16f))
-            drawOval(lensColor, Offset(ex - eyeR + 10f, eyeY - eyeH + 2f), Size(eyeR * 2 - 20f, eyeH * 2 - 4f))
+            val ex = cx + side * gap
+            val left = ex - w / 2
+            val top = cy - h / 2
+            val round = minOf(w, h) * 0.3f
+            drawRoundRect(Blue, Offset(left, top), Size(w, h), CornerRadius(round, round))
 
-            // Pupille folgt dem Blick
-            val px = lookX.coerceIn(-1f, 1f) * eyeR * 0.35f
-            val py = lookY.coerceIn(-1f, 1f) * eyeR * 0.35f
-            val pr = eyeR * when (emotion) { "scared" -> 0.2f; "love" -> 0.5f; else -> 0.36f }
-            drawCircle(frame, pr, Offset(ex + px, eyeY + py))
-            drawCircle(Color.White, pr * 0.28f, Offset(ex + px - pr * 0.35f, eyeY + py - pr * 0.35f))
-
-            // Augenbrauen als schräge Striche bei Ärger und Traurigkeit
-            val brow = when (emotion) { "annoyed" -> -0.7f; "angry" -> -1.8f; "sad", "scared" -> 1f; else -> 0f }
-            if (brow != 0f) {
-                val top = eyeY - eyeR - 24f
-                drawLine(frame, Offset(ex - eyeR * 0.7f, top + brow * side * -18f),
-                    Offset(ex + eyeR * 0.7f, top - brow * side * -18f), strokeWidth = 12f)
+            // Lider in Hintergrundfarbe formen den Ausdruck
+            if (slant != 0f) {
+                val inner = if (side < 0) left + w else left
+                val outer = if (side < 0) left else left + w
+                val corner = if (slant > 0) inner else outer
+                val other = if (slant > 0) outer else inner
+                val lid = Path().apply {
+                    moveTo(other, top - 2f)
+                    lineTo(corner, top - 2f)
+                    lineTo(corner, top + h * 0.5f * kotlin.math.abs(slant))
+                    close()
+                }
+                drawPath(lid, Color.Black)
+            }
+            if (smile > 0.01f) {
+                drawOval(
+                    Color.Black,
+                    Offset(left - w * 0.15f, top + h * (1f - 0.45f * smile)),
+                    Size(w * 1.3f, h)
+                )
             }
         }
 
-        // Mund: kleine Kurve, öffnet sich beim Sprechen
-        val mouthY = cy + eyeR * 1.9f
-        val mouthW = eyeR * 0.9f
-        val curve = when (emotion) { "happy" -> 28f; "sad" -> -22f; "annoyed" -> -8f; "angry" -> -26f; "scared" -> -14f; "love" -> 34f; else -> 6f } * k
-        val open = if (talking) 6f + 20f * mouthAnim else 0f
-        val path = Path().apply {
-            moveTo(cx - mouthW, mouthY)
-            quadraticBezierTo(cx, mouthY + curve * 2 + open, cx + mouthW, mouthY)
+        // Mund
+        val mx = size.width / 2 + shiver
+        val my = cy + unit * 0.34f
+        val mw = unit * 0.14f
+        if (talking || emotion == "surprised") {
+            val mh = if (talking) unit * (0.025f + 0.08f * beat) else unit * 0.11f
+            val width = if (talking) mw * 1.4f else mw * 0.9f
+            drawRoundRect(Blue, Offset(mx - width / 2, my - mh / 2), Size(width, mh), CornerRadius(mh / 2, mh / 2))
+        } else {
+            val bend = when (emotion) {
+                "happy", "love" -> 0.09f; "sad", "scared" -> -0.07f; "angry" -> -0.09f; "annoyed" -> -0.025f; else -> 0.03f
+            } * unit
+            val mouth = Path().apply {
+                moveTo(mx - mw, my)
+                quadraticBezierTo(mx, my + bend * 2, mx + mw, my)
+            }
+            drawPath(mouth, Blue, style = Stroke(width = unit * 0.028f, cap = StrokeCap.Round))
         }
-        drawPath(path, frame, style = Stroke(width = 10f))
     }
 }

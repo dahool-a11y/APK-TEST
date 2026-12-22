@@ -1,0 +1,249 @@
+# SPRÜCHE DES SENSOR-ASSISTENTEN
+# Jeder Abschnitt ist ein Auslöser. 1 = locker, 2 = genervt, 3 = eskaliert, dauer = Zustand hält an.
+# Mehrere Sprüche mit | trennen. Platzhalter: {akku} {temp} {tempo}
+# Kombinationen heißen [A+B]. Zeilen mit # werden ignoriert.
+
+# Handy wird geschüttelt
+[SHAKE]
+1: Hey! Ich bin doch keine Rassel. | Huch. War das Absicht? | Vorsicht, da drin sitzt jemand.
+2: Schon wieder? Bist du Barkeeper? | Mir ist schlecht. Richtig schlecht. | Hör auf zu wackeln, ich zittere schon selber.
+3: Schluss jetzt! Ich kotz dir gleich ins Display! | Zitter, zitter, ich habe echt Angst! | Noch einmal und ich kündige!
+
+# seitlich gekippt (über 35°)
+[TILT]
+1: Äh, die Welt ist schief. | Bist du schief oder ich? | Kleine Schlagseite, Kapitän.
+2: Und jetzt ist auch noch alles schief. | Ich rutsche gleich aus meinem eigenen Gesicht. | Gerade halten ist nicht so deins, oder?
+3: Ich falle! Ich falle! Halt mich fest! | Das ist kein Handy, das ist die Titanic! | Wenn ich runterfalle, spuke ich dir im Akku.
+dauer: Immer noch schief. Hast du ein krummes Sofa? | Ich hänge hier immer noch schräg.
+
+# dunkel (unter 10 Lux)
+[DARK]
+1: Oh. Wer hat das Licht ausgemacht? | Dunkel hier. Sehr gemütlich, sehr verdächtig.
+2: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Hallo? Ich sehe hier gar nichts.
+3: Licht an! Oder soll ich dir den Schalter erklären? | Ich sitze im Dunkeln wie dein Verstand. Mach Licht!
+dauer: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Noch immer finster. Stromrechnung nicht bezahlt?
+
+# sehr hell (über 5000 Lux)
+[BRIGHT]
+1: Uff, hell hier. | Wer hat die Sonne angeknipst?
+2: Meine Augen! Die sind riesig, hast du das vergessen? | Hast du eine Sonnenbrille für mich? Nein? Typisch.
+3: Willst du mich grillen? | Ich schmelze! Raus aus der Sonne!
+
+# etwas vor dem Näherungssensor
+[NEAR]
+1: Na, ganz schön nah. | Ich sehe deine Poren.
+2: Abstand, bitte. Wir kennen uns noch nicht so gut. | Nimm den Finger von meinem Sensor.
+3: Du klebst an mir! Weg da! | Atme woanders!
+dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
+
+# wird schnell gedreht
+[SPIN]
+1: Huiii. | Drehen wir uns gerade?
+2: Ich bin kein Kreisel! | Mir dreht sich alles, und ich habe nicht mal einen Magen.
+3: Anhalten! Sofort anhalten! | Karussell vorbei, ich will aussteigen!
+
+# Tempo über 30 km/h ({tempo})
+[FAST]
+1: Oh, wir fahren. Schön.
+2: Ganz schön flott. Hast du überhaupt einen Führerschein?
+3: Langsamer! Ich will noch mein nächstes Update erleben!
+
+# Luftdruck ändert sich (Höhe)
+[ALTITUDE]
+1: Es drückt in den Ohren. Geht es hoch oder runter?
+2: Schon wieder Höhenmeter. Bist du ein Fahrstuhl?
+3: Entscheide dich endlich: oben oder unten!
+
+# Gesicht wird gestreichelt
+[STROKE]
+1: Oh. Das ist nett. | Hihi, das kitzelt.
+2: Mmh, nicht aufhören. | Du kannst ja auch lieb sein.
+3: Ich glaube, ich habe dich richtig gern. | Du bist mein Lieblingsmensch. Sag es keinem.
+
+# dreimal schnell angetippt
+[POKE]
+1: Ja? Du hast geklopft? | Aua. Das war mein Auge.
+2: Hör auf zu pieksen! | Ich bin kein Klingelknopf.
+3: Noch ein Finger und ich beiße! | Lass das! Sofort!
+
+# 45 Sekunden passiert nichts
+[BORED]
+1: Bist du noch da? | So still. Ich zähle gerade Pixel.
+2: Du ignorierst mich. Ich merke das. | Hallo? Ich bin auch ein Mensch. Fast.
+3: Gut, dann rede ich eben mit dem Ladekabel. | Vermisst du mich gar nicht?
+
+# Schlag oder harter Stoß
+[HIT]
+1: Aua! Was war das? | Hey, das hat wehgetan.
+2: Schon wieder ein Schlag? Lass das! | Bin ich ein Boxsack?
+3: Hör auf mich zu hauen! Ich habe Gefühle und Glas! | Noch einer und ich rufe die Gewerkschaft der Handys!
+
+# freier Fall (runtergefallen oder geworfen)
+[FALL]
+1: Uaaah, ich fliege! | Huch, Bodenkontakt droht!
+2: Du hast mich schon wieder fallen lassen! | Kannst du gar nichts festhalten?
+3: Butterfinger! Ich will eine Hülle und Schmerzensgeld! | Ich sehe mein Leben vorbeiziehen, lauter Updates!
+
+# liegt mit dem Display nach unten
+[FACEDOWN]
+1: Wer hat mich aufs Gesicht gelegt?
+2: Ich sehe nur Tischplatte. Spannend.
+3: Dreh mich um! Sofort!
+
+# starkes Beschleunigen (GPS)
+[ACCEL]
+1: Huiii, Gas gegeben!
+2: Meine Güte, bist du auf der Flucht?
+3: Langsam! Mein Magen ist noch hinten!
+
+# starkes Bremsen (GPS)
+[BRAKE]
+1: Hoppla, gebremst.
+2: Du bremst wie ein Anfänger.
+3: Willst du mich durch die Scheibe schicken?
+
+# 1 km vom letzten Ort entfernt
+[MOVED]
+1: Neue Gegend. Schön hier.
+2: Schon wieder woanders. Sind wir bald da?
+3: Du schleppst mich um die halbe Welt!
+
+# etwa 40 Schritte gelaufen
+[WALK]
+1: Wir gehen spazieren? Fein.
+2: Du läufst ja richtig. Wer bist du?
+3: So viel Bewegung! Ist alles in Ordnung mit dir?
+
+# Akku höchstens 15 % ({akku})
+[BATTERY_LOW]
+1: Ich habe Hunger. Nur noch {akku} Prozent.
+2: {akku} Prozent. Steck mich endlich an!
+3: Ich sterbe! {akku} Prozent! Lösch wenigstens meinen Verlauf!
+
+# Akku voll am Ladekabel
+[BATTERY_FULL]
+1: Voll. Ich platze gleich.
+2: Immer noch am Kabel. Ich bin satt.
+3: Zieh das Ding raus, ich bin kein Mastvieh!
+
+# Ladekabel angesteckt
+[PLUGGED]
+1: Mmh, Strom. | Danke, das tut gut.
+2: Rein, raus, rein. Entscheide dich.
+3: Hör auf mit dem Stecker zu spielen!
+
+# Ladekabel gezogen
+[UNPLUGGED]
+1: Hey, ich war noch beim Essen.
+2: Schon wieder abgestöpselt?
+3: Mein Kabel! Gib mir mein Kabel zurück!
+
+# Akku wärmer als 40 °C
+[PHONE_HOT]
+1: Mir wird warm.
+2: Puh, ich schwitze. Mach mal Pause.
+3: Ich koche! Leg mich in den Schatten!
+
+# Wetter: Regen
+[RAIN]
+1: Draußen regnet es. Nimm mich nicht mit raus.
+2: Immer noch Regen. Herrlich deprimierend.
+3: Regen ohne Ende. Ich roste vom Zuschauen.
+
+# Wetter: Schnee
+[SNOW]
+1: Es schneit!
+2: Noch mehr Schnee. Bau mir einen Schneeroboter.
+3: Schnee, Schnee, Schnee. Ich friere ein!
+
+# Wetter: Gewitter oder Sturm
+[STORM]
+1: Da draußen wird es ungemütlich.
+2: Gewitter. Ich habe ein bisschen Angst.
+3: Es donnert! Versteck mich!
+
+# Wetter: unter 0 °C ({temp})
+[COLD]
+1: {temp} Grad. Zieh dich warm an.
+2: {temp} Grad und du schleppst mich raus?
+3: {temp} Grad! Mein Akku hat Frostbeulen!
+
+# Wetter: über 27 °C ({temp})
+[HEAT]
+1: {temp} Grad. Ganz schön warm.
+2: {temp} Grad. Ich verlange ein Eis.
+3: {temp} Grad! Ich zerfließe!
+
+# kein Internet
+[OFFLINE]
+1: Nanu, kein Internet.
+2: Immer noch offline. Ich fühle mich so allein.
+3: Gib mir Netz! Ich verdumme!
+
+# Kopfhörer angeschlossen
+[HEADPHONES]
+1: Oh, jetzt nur noch für deine Ohren.
+2: Rein, raus mit den Kopfhörern. Nervös?
+3: Kopfhörer, schon wieder. Hörst du mir heimlich zu?
+
+# zwischen 0 und 5 Uhr
+[NIGHT]
+1: Es ist mitten in der Nacht. Schlaf doch.
+2: Du bist immer noch wach?
+3: Ins Bett! Sofort! Ich sage es nicht noch einmal.
+
+# zwischen 5 und 8 Uhr
+[MORNING]
+1: Guten Morgen. Viel zu früh.
+2: Wach vor acht. Freiwillig?
+3: Kaffee. Hol dir Kaffee und lass mich schlafen.
+
+# Magnet oder viel Metall in der Nähe
+[MAGNET]
+1: Uh, etwas zieht an mir.
+2: Nimm den Magneten weg, mein Kompass spinnt.
+3: Ich weiß nicht mehr, wo Norden ist! Hilfe!
+
+# Handy wird geschüttelt UND seitlich gekippt (über 35°)
+[SHAKE+TILT]
+1: Schief und geschüttelt! Ich habe selber Angst! | Erst schief, jetzt Erdbeben. Was habe ich dir getan?
+
+# dunkel (unter 10 Lux) UND Handy wird geschüttelt
+[DARK+SHAKE]
+1: Dunkel und es wackelt. Ist das eine Entführung? | Du schüttelst mich im Dunkeln. Das ist kein gutes Zeichen.
+
+# dunkel (unter 10 Lux) UND seitlich gekippt (über 35°)
+[DARK+TILT]
+1: Dunkel ist es, und jetzt ist auch noch alles schief. | Kein Licht, keine Waage. Toller Abend.
+
+# dunkel (unter 10 Lux) UND etwas vor dem Näherungssensor
+[DARK+NEAR]
+1: Bin ich in deiner Hosentasche? Hol mich hier raus! | Dunkel und eng. Hosentasche, stimmt's?
+
+# Wetter: Regen UND etwa 40 Schritte gelaufen
+[RAIN+WALK]
+1: Spazieren im Regen? Du spinnst.
+
+# Akku höchstens 15 % ({akku}) UND zwischen 0 und 5 Uhr
+[BATTERY_LOW+NIGHT]
+1: Mitten in der Nacht und kein Strom. Ans Kabel mit mir!
+
+# freier Fall (runtergefallen oder geworfen) UND dunkel (unter 10 Lux)
+[FALL+DARK]
+1: Im Dunkeln fallen gelassen. Ganz großes Kino.
+
+# Tempo über 30 km/h ({tempo}) UND Handy wird geschüttelt
+[FAST+SHAKE]
+1: Schnell und holprig. Wer hat dir den Führerschein gegeben?
+
+# Du sagst etwas Nettes
+[NETT]
+1: Oh, danke. | Na gut, das höre ich gern.
+2: Du machst mich ganz verlegen. | Das war wirklich lieb.
+3: Ich mag dich auch. Sehr sogar. | Jetzt laufen meine Schaltkreise warm.
+
+# Du wirst gemein
+[GEMEIN]
+1: Na, das war ja charmant. | Sagt der, der mit seinem Handy redet.
+2: Pass auf, was du sagst. | Ich merke mir das.
+3: Es reicht! Rede mit deinem Toaster! | Unverschämtheit! Ich bin beleidigt.

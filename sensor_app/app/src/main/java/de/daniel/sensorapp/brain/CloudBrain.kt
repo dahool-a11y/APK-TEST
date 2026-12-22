@@ -66,7 +66,8 @@ class CloudBrain(
             "gesprochene Sätze, keine Listen, keine Emojis. Beginne mit genau einem Stimmungs-Tag: " +
             "[happy], [curious], [annoyed], [angry], [sad], [scared] oder [love]. " +
             "Sensoren gerade: Licht ${s.lightLux.toInt()} Lux, Neigung ${s.tiltX.toInt()} Grad, " +
-            "Tempo ${s.speedKmh.toInt()} km/h."
+            "Tempo ${s.speedKmh.toInt()} km/h, Akku ${s.battery} Prozent, Uhrzeit ${s.hour} Uhr" +
+            (s.outsideTemp?.let { ", draußen ${it.toInt()} Grad, WMO-Wettercode ${s.weatherCode}" } ?: "") + "."
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
         history.forEach {
             val mine = it.startsWith("Ich: ")
