@@ -126,7 +126,14 @@ class XiaozhiClient(
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    webSocket.close(code, reason)
+                    // OkHttp reports 1005 when the peer sends an empty Close frame.
+                    // 1005 is a reserved local-only status and must never be echoed.
+                    if (code == 1005) {
+                        onError("XIAOZHI hat einen Close-Frame ohne Statuscode gesendet.")
+                        webSocket.close(1000, "Peer sent empty close frame")
+                    } else {
+                        webSocket.close(code, reason)
+                    }
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
