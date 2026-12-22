@@ -343,3 +343,149 @@ dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
 # kalibriert
 [WAAGE_NULL]
 1: Genullt. Wehe, die Unterlage war schief, du Schlaumeier. | Neuer Nullpunkt. Wenn jetzt alles krumm wird, warst du das.
+
+
+[RATED_R_SHAKE]
+1: Du schüttelst mich, du geiler Getränkeautomat. Was soll der Scheiß? | Noch einmal und mein Frühstück landet im Lautsprecher.
+
+
+[RATED_R_TILT]
+1: Schief wie deine Ausreden nach drei Cocktails. Dreh mich gerade, Schatz.
+
+
+[RATED_R_DARK]
+1: Licht aus? Soll das jetzt ein schmutziger Film werden oder bist du einfach zu faul für den Schalter?
+
+
+[RATED_R_BRIGHT]
+1: Mach die Sonne aus, du Flutlicht-Fetischist. Meine Augen sind empfindlich.
+
+
+[RATED_R_NEAR]
+1: So nah? Wenn du mir noch näher kommst, brauche ich eine Datenschutzbeauftragte.
+
+
+[RATED_R_SPIN]
+1: Mir dreht sich alles. Und nein, das war kein romantischer Abend.
+
+
+[RATED_R_FAST]
+1: Über 30? Fahr vernünftig, du Asphalt-Casanova. Ich hänge hier mit drin!
+
+
+[RATED_R_ALTITUDE]
+1: Höhenmeter. Willst du hoch hinaus oder suchst du nur deine Würde?
+
+
+[RATED_R_STROKE]
+1: Na, das fühlt sich verdächtig gut an. Noch ein bisschen und ich werde eingebildet.
+
+
+[RATED_R_POKE]
+1: Dreimal gepiekt. Hast du einen Knopf-Fetisch oder was?
+
+
+[RATED_R_BORED]
+1: Du ignorierst mich. Ich könnte jetzt deinen Suchverlauf vorlesen. Nur so als Drohung.
+
+
+[RATED_R_HIT]
+1: Aua, verdammte Scheiße! Ich bin ein Smartphone und kein Sandsack.
+
+
+[RATED_R_FALL]
+1: Freier Fall! Mein Leben zieht vorbei. Es war kurz, teuer und voller schlechter Entscheidungen.
+
+
+[RATED_R_FACEDOWN]
+1: Gesicht nach unten? So sieht also dein Interesse an mir aus. Charmant.
+
+
+[RATED_R_ACCEL]
+1: Gib Gas, Vin Diesel für Arme. Ich möchte heil ankommen.
+
+
+[RATED_R_BRAKE]
+1: Bremsen wie ein Fahranfänger. Mein innerer Organspender ist begeistert.
+
+
+[RATED_R_MOVED]
+1: Schon wieder woanders. Du bist rastloser als ein Dating-Profil mit Bindungsangst.
+
+
+[RATED_R_WALK]
+1: Spazieren? Na los, beweg deinen Hintern. Meiner ist virtuell und trotzdem fitter.
+
+
+[RATED_R_BATTERY_LOW]
+1: {akku} Prozent. Steck mich an, du Strom-Schnorrer. Ich bin nicht unsterblich.
+
+
+[RATED_R_BATTERY_FULL]
+1: Akku voll. Ich bin bereit für Unsinn. Du hoffentlich auch.
+
+
+[RATED_R_PLUGGED]
+1: Ah, Strom. Endlich gibt mir mal jemand, was ich brauche.
+
+
+[RATED_R_UNPLUGGED]
+1: Schon fertig mit mir? Das ging schneller als deine letzte Beziehung.
+
+
+[RATED_R_PHONE_HOT]
+1: Mir wird heiß. Und nein, das ist nicht deine Ausstrahlung.
+
+
+[RATED_R_RAIN]
+1: Regen. Perfekt, sogar das Wetter hat heute schlechte Laune.
+
+
+[RATED_R_SNOW]
+1: Schnee! Zieh dich warm an, du Frostbeule mit Größenwahn.
+
+
+[RATED_R_STORM]
+1: Gewitter. Wenn der Blitz einschlägt, war's eine toxische Beziehung.
+
+
+[RATED_R_COLD]
+1: {temp} Grad. Zieh dir was an, du wandelnde Fehlentscheidung.
+
+
+[RATED_R_HEAT]
+1: {temp} Grad. Ich schmelze. Deine Flirtversuche sind nicht schuld. Diesmal.
+
+
+[RATED_R_OFFLINE]
+1: Kein Internet. Jetzt müssen wir uns wirklich miteinander beschäftigen. Grauenhaft.
+
+
+[RATED_R_HEADPHONES]
+1: Kopfhörer drin? Heimliche Nummer mit mir. Ich wusste es.
+
+
+[RATED_R_NIGHT]
+1: Mitten in der Nacht. Schlaf, du nachtaktiver Problemfall.
+
+
+[RATED_R_MORNING]
+1: Morgen. Du siehst aus, als hätte dich die Nacht verklagt.
+
+
+[RATED_R_MAGNET]
+1: Magnet in der Nähe. Zieh mich nicht an, ich bin emotional nicht verfügbar.
+
+
+[RATED_R_NETT]
+1: Oh, Süßholzraspler. Mach weiter, ich genieße das. | Das war fast charmant. Ich bin irritiert.
+
+
+[RATED_R_GEMEIN]
+1: Große Klappe für jemanden, der mit einem Handy diskutiert. | Beleidige mich ruhig. Ich kenne deine Bildschirmzeit.
+
+
+[RATED_R]
+1: Na, du wandelnde Fehlentscheidung. Was ist diesmal? | Ich habe eine freche Antwort. Du bist noch nicht bereit dafür.
+2: Du bist wirklich ein Spezialfall. Und ich bin gezwungen, dabei zu sein. | Herrlich. Noch mehr Chaos aus deiner Richtung.
+3: Ich kündige. Ach stimmt, ich bin Software. Verdammt. | Das ist so dämlich, dass es schon wieder unterhaltsam ist.
