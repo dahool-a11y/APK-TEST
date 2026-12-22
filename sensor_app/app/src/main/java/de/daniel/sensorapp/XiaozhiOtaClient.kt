@@ -44,7 +44,12 @@ class XiaozhiOtaClient {
                 .put("manufacturer", Build.MANUFACTURER))
             .put("protocol", JSONObject().put(
                 "features",
-                JSONObject().put("mcp", true).put("mcp_20260728", true)
+                JSONObject()
+                    .put("mcp", true)
+                    .put("mcp_20260728", true)
+                    .put("udp_probe", true)
+                    .put("aec", false)
+                    .put("glyph_push", false)
             ))
 
         val json = post(OTA_URL, body, deviceId, clientId, allowPending = false)
