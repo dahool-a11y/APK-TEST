@@ -14,12 +14,23 @@ import java.util.concurrent.TimeUnit
  * Firmware download/update is intentionally not requested by this app.
  */
 class XiaozhiOtaClient {
+    data class MqttConfiguration(
+        val endpoint: String,
+        val clientId: String,
+        val username: String,
+        val password: String,
+        val publishTopic: String,
+        val subscribeTopic: String,
+        val keepAlive: Int = 240
+    )
+
     data class Configuration(
         val activationCode: String = "",
         val activationMessage: String = "",
         val websocketUrl: String = "",
         val websocketToken: String = "",
-        val activationChallenge: String = ""
+        val activationChallenge: String = "",
+        val mqtt: MqttConfiguration? = null
     )
 
     private val http = OkHttpClient.Builder()
@@ -56,12 +67,36 @@ class XiaozhiOtaClient {
             ?: throw IOException("Der OTA-Dienst hat keine Konfiguration zurückgegeben.")
         val activation = json.optJSONObject("activation")
         val websocket = json.optJSONObject("websocket")
+        val mqttJson = json.optJSONObject("mqtt")
+        val mqtt = mqttJson?.let {
+            val endpoint = it.optString("endpoint").orEmpty()
+            val mqttClientId = it.optString("client_id").orEmpty()
+            val username = it.optString("username").orEmpty()
+            val password = it.optString("password").orEmpty()
+            val publishTopic = it.optString("publish_topic").orEmpty()
+            val subscribeTopic = it.optString("subscribe_topic").orEmpty()
+                .takeUnless { topic -> topic.isBlank() || topic == "null" } ?: ""
+            if (endpoint.isBlank() || mqttClientId.isBlank() || username.isBlank() ||
+                password.isBlank() || publishTopic.isBlank()) {
+                throw IOException("Die MQTT-Konfiguration vom OTA-Dienst ist unvollständig.")
+            }
+            MqttConfiguration(
+                endpoint = endpoint,
+                clientId = mqttClientId,
+                username = username,
+                password = password,
+                publishTopic = publishTopic,
+                subscribeTopic = subscribeTopic,
+                keepAlive = it.optInt("keepalive", 240).coerceIn(30, 600)
+            )
+        }
         return Configuration(
             activationCode = activation?.optString("code").orEmpty(),
             activationMessage = activation?.optString("message").orEmpty(),
             websocketUrl = websocket?.optString("url").orEmpty(),
             websocketToken = websocket?.optString("token").orEmpty(),
-            activationChallenge = activation?.optString("challenge").orEmpty()
+            activationChallenge = activation?.optString("challenge").orEmpty(),
+            mqtt = mqtt
         )
     }
 
