@@ -20,7 +20,7 @@ data class Mood(val anger: Float = 0f, val fear: Float = 0f, val affection: Floa
  * Emotionssystem ohne Android-Abhängigkeit. Jeder Reiz hat eine eigene "Hitze", die bei
  * Wiederholung oder Dauer steigt und langsam abklingt. Liefert nur Daten (AIResponse).
  */
-class EmotionEngine(private val random: Random = Random.Default) {
+class EmotionEngine(private val random: Random = Random.Default, private val persona: () -> String = { "frech" }) {
 
     var mood = Mood()
         private set
@@ -135,7 +135,7 @@ class EmotionEngine(private val random: Random = Random.Default) {
         lastSpoke = now
         val others = since.keys + fired.map { it.first }
         val combo = Phrases.combo(top, others)
-        return if (combo != null) say("combo-$combo", Phrases.get(combo, "1"), level(top, now).coerceAtLeast(2))
+        return if (combo != null) say("combo-$combo", phrasePool(combo, "1"), level(top, now).coerceAtLeast(2))
         else reply(top, level(top, now), still)
     }
 
@@ -172,11 +172,11 @@ class EmotionEngine(private val random: Random = Random.Default) {
         return when {
             mean.any { it in t } -> {
                 mood = mood.copy(anger = cap(mood.anger + 0.3f), affection = cap(mood.affection - 0.3f))
-                say("mean", Phrases.get("GEMEIN", "${tier(mood.anger) + 1}"), tier(mood.anger) + 1)
+                say("mean", phrasePool("GEMEIN", "${tier(mood.anger) + 1}"), tier(mood.anger) + 1)
             }
             nice.any { it in t } -> {
                 mood = mood.copy(anger = cap(mood.anger - 0.3f), affection = cap(mood.affection + 0.25f))
-                say("nice", Phrases.get("NETT", "${tier(mood.affection) + 1}"), tier(mood.affection) + 1)
+                say("nice", phrasePool("NETT", "${tier(mood.affection) + 1}"), tier(mood.affection) + 1)
             }
             else -> null
         }
@@ -236,8 +236,18 @@ class EmotionEngine(private val random: Random = Random.Default) {
 
     private fun reply(st: Stimulus, level: Int, still: Boolean): AIResponse {
         val key = if (still && level < 3 && Phrases.has(st.name, "dauer")) "dauer" else "$level"
-        val pool = Phrases.get(st.name, key)
+        val pool = phrasePool(st.name, key)
         return say("$st", pool, level)
+    }
+
+
+    private fun phrasePool(section: String, key: String): List<String> {
+        if (persona() == "rated_r") {
+            val adultSection = "RATED_R_" + section
+            if (Phrases.has(adultSection, key)) return Phrases.get(adultSection, key)
+            if (Phrases.has("RATED_R", key)) return Phrases.get("RATED_R", key)
+        }
+        return Phrases.get(section, key)
     }
 
     private fun say(key: String, pool: List<String>, level: Int): AIResponse {
