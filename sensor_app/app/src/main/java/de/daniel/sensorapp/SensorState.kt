@@ -16,5 +16,23 @@ data class SensorState(
     val touchY: Float = 0f,
     val touching: Boolean = false,
     val noiseLevel: Float = 0f,
+    val gx: Float = 0f,
+    val gy: Float = 0f,
+    val gz: Float = 9.81f,
+    val hits: Int = 0,               // Zähler Schläge
+    val falls: Int = 0,              // Zähler freier Fall
+    val steps: Int = 0,
+    val accels: Int = 0,
+    val brakes: Int = 0,
+    val faceDown: Boolean = false,
+    val magnet: Boolean = false,
+    val battery: Int = -1,
+    val charging: Boolean? = null,
+    val phoneTemp: Float = 0f,
+    val online: Boolean = true,
+    val headphones: Boolean? = null,
+    val hour: Int = -1,
+    val outsideTemp: Float? = null,
+    val weatherCode: Int = -1,
     val rotation: Float = 0f         // Drehgeschwindigkeit, rad/s      // 0..1, Mikrofonpegel
 )

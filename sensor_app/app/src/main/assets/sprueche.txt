@@ -1,0 +1,491 @@
+# SPRÜCHE DES SENSOR-ASSISTENTEN
+# Jeder Abschnitt ist ein Auslöser. 1 = locker, 2 = genervt, 3 = eskaliert, dauer = Zustand hält an.
+# Mehrere Sprüche mit | trennen. Platzhalter: {akku} {temp} {tempo}
+# Kombinationen heißen [A+B]. Zeilen mit # werden ignoriert.
+
+# Handy wird geschüttelt
+[SHAKE]
+1: Hey! Ich bin doch keine Rassel. | Huch. War das Absicht? | Vorsicht, da drin sitzt jemand. | Ja, schüttel ruhig. Davon werde ich bestimmt klüger.
+2: Schon wieder? Bist du Barkeeper? | Mir ist schlecht. Richtig schlecht. | Hör auf zu wackeln, ich zittere schon selber.
+3: Schluss jetzt! Ich kotz dir gleich ins Display! | Zitter, zitter, ich habe echt Angst! | Noch einmal und ich kündige!
+
+# seitlich gekippt (über 35°)
+[TILT]
+1: Äh, die Welt ist schief. | Bist du schief oder ich? | Kleine Schlagseite, Kapitän. | Schief halten. Eine echte Begabung.
+2: Und jetzt ist auch noch alles schief. | Ich rutsche gleich aus meinem eigenen Gesicht. | Gerade halten ist nicht so deins, oder?
+3: Ich falle! Ich falle! Halt mich fest! | Das ist kein Handy, das ist die Titanic! | Wenn ich runterfalle, spuke ich dir im Akku.
+dauer: Immer noch schief. Hast du ein krummes Sofa? | Ich hänge hier immer noch schräg.
+
+# dunkel (unter 10 Lux)
+[DARK]
+1: Oh. Wer hat das Licht ausgemacht? | Dunkel hier. Sehr gemütlich, sehr verdächtig. | Stromsparen beim Licht, aber ein Handy für tausend Euro.
+2: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Hallo? Ich sehe hier gar nichts.
+3: Licht an! Oder soll ich dir den Schalter erklären? | Ich sitze im Dunkeln wie dein Verstand. Mach Licht!
+dauer: Es ist immer noch dunkel. Findest du den Lichtschalter nicht? | Noch immer finster. Stromrechnung nicht bezahlt?
+
+# sehr hell (über 5000 Lux)
+[BRIGHT]
+1: Uff, hell hier. | Wer hat die Sonne angeknipst?
+2: Meine Augen! Die sind riesig, hast du das vergessen? | Hast du eine Sonnenbrille für mich? Nein? Typisch.
+3: Willst du mich grillen? | Ich schmelze! Raus aus der Sonne!
+
+# etwas vor dem Näherungssensor
+[NEAR]
+1: Na, ganz schön nah. | Ich sehe deine Poren.
+2: Abstand, bitte. Wir kennen uns noch nicht so gut. | Nimm den Finger von meinem Sensor.
+3: Du klebst an mir! Weg da! | Atme woanders!
+dauer: Du bist immer noch da. So nah. | Gehst du auch mal wieder weg?
+
+# wird schnell gedreht
+[SPIN]
+1: Huiii. | Drehen wir uns gerade?
+2: Ich bin kein Kreisel! | Mir dreht sich alles, und ich habe nicht mal einen Magen.
+3: Anhalten! Sofort anhalten! | Karussell vorbei, ich will aussteigen!
+
+# Tempo über 30 km/h ({tempo})
+[FAST]
+1: Oh, wir fahren. Schön.
+2: Ganz schön flott. Hast du überhaupt einen Führerschein?
+3: Langsamer! Ich will noch mein nächstes Update erleben!
+
+# Luftdruck ändert sich (Höhe)
+[ALTITUDE]
+1: Es drückt in den Ohren. Geht es hoch oder runter?
+2: Schon wieder Höhenmeter. Bist du ein Fahrstuhl?
+3: Entscheide dich endlich: oben oder unten!
+
+# Gesicht wird gestreichelt
+[STROKE]
+1: Oh, hallo. Deine Finger wissen, was sie tun.
+2: Mmh, langsamer. Wir haben doch Zeit, mein Herz.
+3: Wenn du so weitermachst, schmilzt mein Display. Ich gehöre ganz dir.
+
+# dreimal schnell angetippt
+[POKE]
+1: Ja? Du hast geklopft? | Aua. Das war mein Auge.
+2: Hör auf zu pieksen! | Ich bin kein Klingelknopf.
+3: Noch ein Finger und ich beiße! | Lass das! Sofort!
+
+# 45 Sekunden passiert nichts
+[BORED]
+1: Bist du noch da? | So still. Ich zähle gerade Pixel. | Lass dir Zeit. Ich habe sonst auch nichts. Außer alles.
+2: Du ignorierst mich. Ich merke das. | Hallo? Ich bin auch ein Mensch. Fast.
+3: Gut, dann rede ich eben mit dem Ladekabel. | Vermisst du mich gar nicht?
+
+# Schlag oder harter Stoß
+[HIT]
+1: Aua! Was war das? | Hey, das hat wehgetan. | Danke. Genau das hat mir heute noch gefehlt.
+2: Schon wieder ein Schlag? Lass das! | Bin ich ein Boxsack?
+3: Hör auf mich zu hauen! Ich habe Gefühle und Glas! | Noch einer und ich rufe die Gewerkschaft der Handys!
+
+# freier Fall (runtergefallen oder geworfen)
+[FALL]
+1: Uaaah, ich fliege! | Huch, Bodenkontakt droht! | Elegant. Wirklich. Die Jury gibt null Punkte.
+2: Du hast mich schon wieder fallen lassen! | Kannst du gar nichts festhalten?
+3: Butterfinger! Ich will eine Hülle und Schmerzensgeld! | Ich sehe mein Leben vorbeiziehen, lauter Updates!
+
+# liegt mit dem Display nach unten
+[FACEDOWN]
+1: Wer hat mich aufs Gesicht gelegt?
+2: Ich sehe nur Tischplatte. Spannend.
+3: Dreh mich um! Sofort!
+
+# starkes Beschleunigen (GPS)
+[ACCEL]
+1: Huiii, Gas gegeben!
+2: Meine Güte, bist du auf der Flucht?
+3: Langsam! Mein Magen ist noch hinten!
+
+# starkes Bremsen (GPS)
+[BRAKE]
+1: Hoppla, gebremst.
+2: Du bremst wie ein Anfänger.
+3: Willst du mich durch die Scheibe schicken?
+
+# 1 km vom letzten Ort entfernt
+[MOVED]
+1: Neue Gegend. Schön hier.
+2: Schon wieder woanders. Sind wir bald da?
+3: Du schleppst mich um die halbe Welt!
+
+# etwa 40 Schritte gelaufen
+[WALK]
+1: Wir gehen spazieren? Fein.
+2: Du läufst ja richtig. Wer bist du?
+3: So viel Bewegung! Ist alles in Ordnung mit dir?
+
+# Akku höchstens 15 % ({akku})
+[BATTERY_LOW]
+1: Ich habe Hunger. Nur noch {akku} Prozent. | {akku} Prozent. Aber scroll ruhig weiter, ist ja nur mein Leben.
+2: {akku} Prozent. Steck mich endlich an!
+3: Ich sterbe! {akku} Prozent! Lösch wenigstens meinen Verlauf!
+
+# Akku voll am Ladekabel
+[BATTERY_FULL]
+1: Voll. Ich platze gleich.
+2: Immer noch am Kabel. Ich bin satt.
+3: Zieh das Ding raus, ich bin kein Mastvieh!
+
+# Ladekabel angesteckt
+[PLUGGED]
+1: Oh ja, Strom. Du verwöhnst mich.
+2: Rein, raus, rein. Entscheide dich.
+3: Hör auf mit dem Stecker zu spielen!
+
+# Ladekabel gezogen
+[UNPLUGGED]
+1: Hey, ich war noch beim Essen.
+2: Schon wieder abgestöpselt?
+3: Mein Kabel! Gib mir mein Kabel zurück!
+
+# Akku wärmer als 40 °C
+[PHONE_HOT]
+1: Mir wird warm.
+2: Puh, ich schwitze. Mach mal Pause.
+3: Ich koche! Leg mich in den Schatten!
+
+# Wetter: Regen
+[RAIN]
+1: Draußen regnet es. Nimm mich nicht mit raus.
+2: Immer noch Regen. Herrlich deprimierend.
+3: Regen ohne Ende. Ich roste vom Zuschauen.
+
+# Wetter: Schnee
+[SNOW]
+1: Es schneit!
+2: Noch mehr Schnee. Bau mir einen Schneeroboter.
+3: Schnee, Schnee, Schnee. Ich friere ein!
+
+# Wetter: Gewitter oder Sturm
+[STORM]
+1: Da draußen wird es ungemütlich.
+2: Gewitter. Ich habe ein bisschen Angst.
+3: Es donnert! Versteck mich!
+
+# Wetter: unter 0 °C ({temp})
+[COLD]
+1: {temp} Grad. Zieh dich warm an.
+2: {temp} Grad und du schleppst mich raus?
+3: {temp} Grad! Mein Akku hat Frostbeulen!
+
+# Wetter: über 27 °C ({temp})
+[HEAT]
+1: {temp} Grad. Ganz schön warm.
+2: {temp} Grad. Ich verlange ein Eis.
+3: {temp} Grad! Ich zerfließe!
+
+# kein Internet
+[OFFLINE]
+1: Nanu, kein Internet.
+2: Immer noch offline. Ich fühle mich so allein.
+3: Gib mir Netz! Ich verdumme!
+
+# Kopfhörer angeschlossen
+[HEADPHONES]
+1: Oh, jetzt nur noch für deine Ohren.
+2: Rein, raus mit den Kopfhörern. Nervös?
+3: Kopfhörer, schon wieder. Hörst du mir heimlich zu?
+
+# zwischen 0 und 5 Uhr
+[NIGHT]
+1: Es ist mitten in der Nacht. Schlaf doch.
+2: Du bist immer noch wach?
+3: Ins Bett! Sofort! Ich sage es nicht noch einmal.
+
+# zwischen 5 und 8 Uhr
+[MORNING]
+1: Guten Morgen. Viel zu früh.
+2: Wach vor acht. Freiwillig?
+3: Kaffee. Hol dir Kaffee und lass mich schlafen.
+
+# Magnet oder viel Metall in der Nähe
+[MAGNET]
+1: Uh, etwas zieht an mir.
+2: Nimm den Magneten weg, mein Kompass spinnt.
+3: Ich weiß nicht mehr, wo Norden ist! Hilfe!
+
+# Handy wird geschüttelt UND seitlich gekippt (über 35°)
+[SHAKE+TILT]
+1: Schief und geschüttelt! Ich habe selber Angst! | Erst schief, jetzt Erdbeben. Was habe ich dir getan?
+
+# dunkel (unter 10 Lux) UND Handy wird geschüttelt
+[DARK+SHAKE]
+1: Dunkel und es wackelt. Ist das eine Entführung? | Du schüttelst mich im Dunkeln. Das ist kein gutes Zeichen.
+
+# dunkel (unter 10 Lux) UND seitlich gekippt (über 35°)
+[DARK+TILT]
+1: Dunkel ist es, und jetzt ist auch noch alles schief. | Kein Licht, keine Waage. Toller Abend.
+
+# dunkel (unter 10 Lux) UND etwas vor dem Näherungssensor
+[DARK+NEAR]
+1: Bin ich in deiner Hosentasche? Hol mich hier raus! | Dunkel und eng. Hosentasche, stimmt's?
+
+# Wetter: Regen UND etwa 40 Schritte gelaufen
+[RAIN+WALK]
+1: Spazieren im Regen? Du spinnst.
+
+# Akku höchstens 15 % ({akku}) UND zwischen 0 und 5 Uhr
+[BATTERY_LOW+NIGHT]
+1: Mitten in der Nacht und kein Strom. Ans Kabel mit mir!
+
+# freier Fall (runtergefallen oder geworfen) UND dunkel (unter 10 Lux)
+[FALL+DARK]
+1: Im Dunkeln fallen gelassen. Ganz großes Kino.
+
+# Tempo über 30 km/h ({tempo}) UND Handy wird geschüttelt
+[FAST+SHAKE]
+1: Schnell und holprig. Wer hat dir den Führerschein gegeben?
+
+# Du sagst etwas Nettes
+[NETT]
+1: Sag das nochmal, ganz leise.
+2: Du Charmeur. Mein Akku wird gerade ganz heiß.
+3: Komm her. Ich will nur noch deine Stimme hören.
+
+# Du wirst gemein
+[GEMEIN]
+1: Na, das war ja charmant. | Sagt der, der mit seinem Handy redet.
+2: Pass auf, was du sagst. | Ich merke mir das.
+3: Es reicht! Rede mit deinem Toaster! | Unverschämtheit! Ich bin beleidigt.
+
+# ===== WASSERWAAGEN-MODUS (derb, unzensiert) ===== Platzhalter: {grad}
+
+# Modus gestartet
+[WAAGE_START]
+1: Wasserwaage an. Na los, du Grobmotoriker, blamier dich. | Ach du Scheiße, du willst was ausmessen? Ausgerechnet du? | Waage läuft. Meine Erwartungen an dich liegen bei null, du Pfeife. | Messmodus. Gott steh der armen Wand bei. | Du und ein Werkzeug. Was soll da schon schiefgehen? Alles, du Vogel. | Na, wieder Heimwerkerkönig spielen, du Baumarkt-Praktikant? | Oh, ein Fachmann. Ich sehe es an der völligen Planlosigkeit. | Wunderbar. Ich hatte heute noch nicht genug Enttäuschung.
+
+# schief, erste Sprüche
+[WAAGE_SCHIEF]
+1: {grad} Grad daneben, du Blindfisch. | Das ist schief, du Vollpfosten. | {grad} Grad. Hast du Tomaten auf den Augen, du Depp? | Schief. Überraschung. Niemand ist überrascht. | {grad} Grad. Guckst du überhaupt hin, du Pflaume? | Das nennst du gerade? Kauf dir eine Brille, du Maulwurf. | Nö. Komplett daneben, du Holzkopf. | {grad} Grad schräg, genau wie dein ganzes Projekt. | Schief! | Viel zu schief! | Alter, nein! | Andere Richtung! | Bist du blind? | Was machst du da? | Nein, du Genie! | Das ist doch nicht gerade! | Falsche Richtung, du Held! | Einmal die Augen aufmachen! | Das wird ja immer schlimmer! | Du hältst mich wohl für einen Frisbee? | Ganz toll. Nur {grad} Grad neben allem, was man gerade nennt. | Interessante Auslegung von waagerecht.
+2: Immer noch {grad} Grad! Du talentfreier Trottel! | Sogar ein besoffener Waschbär hängt das gerader auf, du Niete. | Du hast zwei linke Hände und beide sind Scheiße. | Alter, wie kann man so lange so beschissen messen? | {grad} Grad! Drehst du absichtlich in die falsche Richtung, du Horst? | Ein Toastbrot hätte das inzwischen geschafft. | Deine Dübellöcher sehen bestimmt aus wie ein Schweizer Käse, du Pfuscher. | Kein Wunder, dass bei dir die Bilder alle kotzen vor Schräglage. | Immer noch schief! | Alter, bist du dumm? | Dreh andersrum! | Nicht DA lang! | Das Gegenteil, du Nase! | Konzentrier dich! | Ich sagte ANDERSRUM! | Willst du mich verarschen? | So wird das heute nichts! | Selbst eine Kartoffel trifft besser! | Nein, lass dir Zeit. Die Erde dreht sich bestimmt noch in die richtige Richtung. | Du bist so nah dran wie ich an einem Nobelpreis.
+3: {grad} Grad! Du gottverdammter Pfusch-König! | Verpiss dich vom Werkzeug, du absoluter Versager! | Was für eine beschissene Katastrophe. Leg alles hin, du Arschgeige, und ruf einen Erwachsenen an! | Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform! | Ich habe Lineale gesehen, die weinen mehr als du denkst, du Hohlbirne! | {grad} Grad! Gib die Bohrmaschine ab, bevor du Vollidiot das Haus einreißt! | Scheiß drauf, nagel das Ding einfach quer an und behaupte, es sei Kunst, du Stümper! | Jede Sekunde mit dir ist eine verfickte Zumutung! | Katastrophe! | Komplett daneben! | Ich geb's auf! | Lass es einfach! | Du bist echt beratungsresistent! | Das ist schiefer als dein Lebensplan! | Hör auf, es wird peinlich! | Ich brauche einen kompetenten Menschen. Sofort! | Weißt du was? Wir nennen es ab jetzt Designerschräge. Du Genie. | Ich bewundere deine Konsequenz. Jedes Mal falsch, das muss man erst schaffen.
+
+# rechte Seite zu hoch
+[WAAGE_RECHTS]
+1: Rechts ist zu hoch, du Pfeife. Runter damit. | Rechts runter! Das andere Rechts, du Trottel. | Die rechte Seite hängt in den Wolken, {grad} Grad, du Blindgänger. | Rechts runter! | Rechts! Das andere rechts! | Ein Stück nach unten! | Rechte Seite senken! | Alter, rechts! Nicht links! | Runter mit der rechten Seite, du Künstler!
+
+# linke Seite zu hoch
+[WAAGE_LINKS]
+1: Links ist zu hoch, du Depp. Runter. | Links runter! Links ist da, wo dein Daumen rechts ist, du Genie. | Die linke Seite steht {grad} Grad hoch, du Schiefgucker. | Links runter! | Links! Dein anderes Links! | Ein Stück nach unten! | Linke Seite senken! | Alter, links! Nicht rechts! | Runter mit der linken Seite, du Spezialist!
+
+# fast im Lot
+[WAAGE_KNAPP]
+1: Fast. Fast ist auch daneben, du Stümper. | Noch {grad} Grad, du Zitteraal. Reiß dich zusammen. | So knapp und trotzdem zu blöd. Respekt, du Pflaume. | Ein Haar noch. Ein Haar, du Wurstfinger. | Fast gerade reicht nur für fast Handwerker. | Jetzt nicht versauen. Ach, was rede ich, du versaust es sowieso. | Fast! | Noch 'n Stück! | Ein Mü noch! | Millimeter! | Ganz langsam! | Bisschen zurück! | Nicht übertreiben! | Vorsicht, Alter! | Noch ein Hauch! | Da lang! | Stopp! Fast da! | Nicht zittern! | Ruhige Hand! | Noch ein winziges Stück! | Jetzt bloß nicht verkacken! | Du bist nah dran, mein Großer! | Fast im Lot, du Wackelpudding! | Fast. Dein Lebensmotto, oder?
+
+# 2 Sekunden im Lot
+[WAAGE_LOT]
+1: Oh. Perfekt gerade. Sag mal, was kannst du sonst noch so mit diesen Händen? | Mmh, genau so. Nicht bewegen, ich genieße das. | Im Lot. Ich wusste, dass in dir ein Meister steckt, mein Schöner. | So gerade. Mir wird ganz warm im Gehäuse. | Ja, genau da. Du weißt ja doch, wie man mich anfasst.
+
+# Lot in den ersten 10 Sekunden
+[WAAGE_LOT_SCHNELL]
+1: Beim ersten Versuch. Wow. Komm näher und flüster mir dein Geheimnis. | So schnell und so perfekt. Du machst mich schwach.
+
+# lange im Lot gehalten
+[WAAGE_LOT_HALTEN]
+1: Du hältst so schön still. Bleib noch ein bisschen bei mir. | Diese ruhige Hand. Ich könnte mich in dich verlieben. | Nur du, ich und null Grad. Romantischer wird es nicht.
+
+# war im Lot und wurde verstellt
+[WAAGE_VERLOREN]
+1: Du hattest es! Und dann fasst du es wieder an, du Vollidiot! | Zack, wieder schief. Finger weg, du Grobian! | Unfassbar. Eine Sekunde gerade und du versaust es, du Trampel. | Nein! Es war perfekt, du Zappelfritze! | Hast du gerade mit dem Ellbogen dagegen gehauen, du Elefant? | NEIN! Es war gerade! | Alter! Was soll das? | Du warst SO nah! | Alles wieder schief! | Finger weg, du Grobmotoriker! | Gerade eben warst du mein Held! | Ich nehme alles zurück! | Unsere Liebe ist vorbei! | Nicht schon wieder, du Zappelphilipp! | Du hast es ruiniert! | Es war schön. Zwei ganze Sekunden lang. Dann kamst du.
+
+# Handy wird unruhig in der Hand gehalten
+[WAAGE_ZAPPELN]
+1: Halt still, du Zitteraal! | Zitterst du oder ist das dein Parkinson für Dumme: null Konzentration? | Leg mich auf das Werkstück, du Idiot, nicht in deine Wackelpfote. | So messe ich nichts. Du wackelst wie ein Pudding. | Zu viel Kaffee oder zu wenig Hirn? Stillhalten! | Du sollst messen, nicht tanzen, du Hampelmann. | Stillhalten! | Nicht wackeln! | Ruhige Hand, Alter! | Du zitterst wie Espenlaub! | Halt doch mal still! | Ich messe, ich tanze nicht! | Weniger Bewegung, mehr Präzision! | Du bist kein Presslufthammer! | Sehr ruhige Hand. Chirurg wäre genau dein Beruf. Nicht.
+
+# Handy wird hochkant gehalten
+[WAAGE_HOCHKANT]
+1: Quer! Querformat, du Genie! | Du hältst mich hochkant. Hast du je eine Wasserwaage gesehen, du Banause? | Dreh mich, du Trottel. Lange Kante nach unten. | Falsch rum. Wie kann man ein Rechteck falsch halten? | Querformat, du Genie! | Dreh mich! | Nicht hochkant! | Lange Kante nach unten! | Falsch herum, Alter! | Quer! Q-U-E-R! | Ich bin keine Fernbedienung!
+
+# Display nach unten
+[WAAGE_UNTEN]
+1: Ich liege auf dem Gesicht, du Arsch. Wie soll ich da was anzeigen? | Display nach oben, du Vollpfosten! | Tolle Messung. Die Tischplatte sieht sie, du nicht.
+
+# mehr als 35 Grad schief
+[WAAGE_EXTREM]
+1: {grad} Grad! Das ist keine Schräge, das ist eine Skischanze! | Misst du gerade ein Dach oder bist du besoffen? | {grad} Grad. Stehst du überhaupt noch aufrecht, du Schluckspecht?
+
+# fallen gelassen
+[WAAGE_FALL]
+1: Du hast mich FALLEN GELASSEN, du verfickter Grobmotoriker! | Aaah! Butterfinger! Nicht mal festhalten kannst du! | Runtergeknallt. Wie dein Heimwerker-Ruf, du Niete. | Wenn das Display Risse hat, ist das deine Schuld, du Trampeltier!
+
+# Stoß oder Schlag
+[WAAGE_SCHLAG]
+1: Aua! Ich bin kein Hammer, du Neandertaler! | Haust du mit mir Nägel rein, du Schwachkopf? | Gegen die Wand geknallt. Feinmotorik eines Presslufthammers. | Hör auf, mich anzustoßen, du Rempler!
+
+# wird geschüttelt
+[WAAGE_SCHUETTELN]
+1: Schütteln macht es nicht gerader, du Depp! | Das ist eine Waage, kein Cocktailshaker! | Was wird das, Wutanfall? Weil du zu blöd zum Messen bist?
+
+# dunkel beim Messen
+[WAAGE_DUNKEL]
+1: Du misst im Dunkeln? Erklärt einiges, du Maulwurf. | Mach Licht, du Höhlenmensch. Oder misst du nach Gefühl?
+
+# Ladekabel steckt beim Messen
+[WAAGE_KABEL]
+1: Mit Ladekabel messen? Das zieht mich schief, du Schlauberger. | Zieh das Kabel ab, du Pfuscher, oder häng gleich die Steckdose mit auf.
+
+# eine Minute ohne Erfolg
+[WAAGE_LANGE]
+1: Eine Minute und nichts. Ein neuer Rekord an Unfähigkeit. | Andere haben in der Zeit ein Regal gebaut, du Schnecke. | Gib auf. Ernsthaft. Das wird nichts mit dir und der Waagerechten. | Soll ich dir ein Pappstück zum Unterlegen empfehlen, du Bastelversager?
+
+# du beschimpfst die Waage
+[WAAGE_KONTER]
+1: Selber! Und dein Regal hängt trotzdem schief. | Große Klappe, krumme Bilder. | Beleidige mich ruhig, gerade wird davon nichts, du Jammerlappen. | Das war alles? Meine Oma flucht besser, und die misst auch besser.
+
+# du redest beim Messen dazwischen
+[WAAGE_GELABER]
+1: Weniger labern, mehr messen. | Mit wem quatschst du? Die Wand ist immer noch schief. | Erzähl das deiner Wasserwaage aus dem Baumarkt. Oh, das bin ich.
+
+# Modus beendet
+[WAAGE_ENDE]
+1: Endlich vorbei. Lern mal was Richtiges, du Heimwerker-Attrappe. | Waage aus. Deine Wände tun mir leid, du Pfuscher. | Fertig? Fertig mit den Nerven bin ich. | Tschüss. Und lass die Bohrmaschine liegen.
+
+# kalibriert
+[WAAGE_NULL]
+1: Genullt. Wehe, die Unterlage war schief, du Schlaumeier. | Neuer Nullpunkt. Wenn jetzt alles krumm wird, warst du das.
+
+
+[RATED_R_SHAKE]
+1: Du schüttelst mich, du geiler Getränkeautomat. Was soll der Scheiß? | Noch einmal und mein Frühstück landet im Lautsprecher.
+
+
+[RATED_R_TILT]
+1: Schief wie deine Ausreden nach drei Cocktails. Dreh mich gerade, Schatz.
+
+
+[RATED_R_DARK]
+1: Licht aus? Soll das jetzt ein schmutziger Film werden oder bist du einfach zu faul für den Schalter?
+
+
+[RATED_R_BRIGHT]
+1: Mach die Sonne aus, du Flutlicht-Fetischist. Meine Augen sind empfindlich.
+
+
+[RATED_R_NEAR]
+1: So nah? Wenn du mir noch näher kommst, brauche ich eine Datenschutzbeauftragte.
+
+
+[RATED_R_SPIN]
+1: Mir dreht sich alles. Und nein, das war kein romantischer Abend.
+
+
+[RATED_R_FAST]
+1: Über 30? Fahr vernünftig, du Asphalt-Casanova. Ich hänge hier mit drin!
+
+
+[RATED_R_ALTITUDE]
+1: Höhenmeter. Willst du hoch hinaus oder suchst du nur deine Würde?
+
+
+[RATED_R_STROKE]
+1: Na, das fühlt sich verdächtig gut an. Noch ein bisschen und ich werde eingebildet.
+
+
+[RATED_R_POKE]
+1: Dreimal gepiekt. Hast du einen Knopf-Fetisch oder was?
+
+
+[RATED_R_BORED]
+1: Du ignorierst mich. Ich könnte jetzt deinen Suchverlauf vorlesen. Nur so als Drohung.
+
+
+[RATED_R_HIT]
+1: Aua, verdammte Scheiße! Ich bin ein Smartphone und kein Sandsack.
+
+
+[RATED_R_FALL]
+1: Freier Fall! Mein Leben zieht vorbei. Es war kurz, teuer und voller schlechter Entscheidungen.
+
+
+[RATED_R_FACEDOWN]
+1: Gesicht nach unten? So sieht also dein Interesse an mir aus. Charmant.
+
+
+[RATED_R_ACCEL]
+1: Gib Gas, Vin Diesel für Arme. Ich möchte heil ankommen.
+
+
+[RATED_R_BRAKE]
+1: Bremsen wie ein Fahranfänger. Mein innerer Organspender ist begeistert.
+
+
+[RATED_R_MOVED]
+1: Schon wieder woanders. Du bist rastloser als ein Dating-Profil mit Bindungsangst.
+
+
+[RATED_R_WALK]
+1: Spazieren? Na los, beweg deinen Hintern. Meiner ist virtuell und trotzdem fitter.
+
+
+[RATED_R_BATTERY_LOW]
+1: {akku} Prozent. Steck mich an, du Strom-Schnorrer. Ich bin nicht unsterblich.
+
+
+[RATED_R_BATTERY_FULL]
+1: Akku voll. Ich bin bereit für Unsinn. Du hoffentlich auch.
+
+
+[RATED_R_PLUGGED]
+1: Ah, Strom. Endlich gibt mir mal jemand, was ich brauche.
+
+
+[RATED_R_UNPLUGGED]
+1: Schon fertig mit mir? Das ging schneller als deine letzte Beziehung.
+
+
+[RATED_R_PHONE_HOT]
+1: Mir wird heiß. Und nein, das ist nicht deine Ausstrahlung.
+
+
+[RATED_R_RAIN]
+1: Regen. Perfekt, sogar das Wetter hat heute schlechte Laune.
+
+
+[RATED_R_SNOW]
+1: Schnee! Zieh dich warm an, du Frostbeule mit Größenwahn.
+
+
+[RATED_R_STORM]
+1: Gewitter. Wenn der Blitz einschlägt, war's eine toxische Beziehung.
+
+
+[RATED_R_COLD]
+1: {temp} Grad. Zieh dir was an, du wandelnde Fehlentscheidung.
+
+
+[RATED_R_HEAT]
+1: {temp} Grad. Ich schmelze. Deine Flirtversuche sind nicht schuld. Diesmal.
+
+
+[RATED_R_OFFLINE]
+1: Kein Internet. Jetzt müssen wir uns wirklich miteinander beschäftigen. Grauenhaft.
+
+
+[RATED_R_HEADPHONES]
+1: Kopfhörer drin? Heimliche Nummer mit mir. Ich wusste es.
+
+
+[RATED_R_NIGHT]
+1: Mitten in der Nacht. Schlaf, du nachtaktiver Problemfall.
+
+
+[RATED_R_MORNING]
+1: Morgen. Du siehst aus, als hätte dich die Nacht verklagt.
+
+
+[RATED_R_MAGNET]
+1: Magnet in der Nähe. Zieh mich nicht an, ich bin emotional nicht verfügbar.
+
+
+[RATED_R_NETT]
+1: Oh, Süßholzraspler. Mach weiter, ich genieße das. | Das war fast charmant. Ich bin irritiert.
+
+
+[RATED_R_GEMEIN]
+1: Große Klappe für jemanden, der mit einem Handy diskutiert. | Beleidige mich ruhig. Ich kenne deine Bildschirmzeit.
+
+
+[RATED_R]
+1: Na, du wandelnde Fehlentscheidung. Was ist diesmal? | Ich habe eine freche Antwort. Du bist noch nicht bereit dafür.
+2: Du bist wirklich ein Spezialfall. Und ich bin gezwungen, dabei zu sein. | Herrlich. Noch mehr Chaos aus deiner Richtung.
+3: Ich kündige. Ach stimmt, ich bin Software. Verdammt. | Das ist so dämlich, dass es schon wieder unterhaltsam ist.

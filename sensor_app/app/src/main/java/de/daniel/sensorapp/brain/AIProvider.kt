@@ -10,7 +10,9 @@ data class AIResponse(
     val speakingStyle: String = "neutral",
     val mouthAnimation: String = "speaking",
     val speed: Float = 1.0f,
-    val pitch: Float = 1.0f
+    val pitch: Float = 1.0f,
+    /** Optionaler MP3-Asset (z. B. "waage/A25.mp3"); ist er gesetzt, wird die Aufnahme statt TTS abgespielt. */
+    val voiceAsset: String? = null
 )
 
 /** Eine Schnittstelle für alle Gehirne (lokal, Qwen, Groq, Gemini ...). */

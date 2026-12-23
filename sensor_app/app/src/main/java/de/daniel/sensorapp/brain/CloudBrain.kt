@@ -16,7 +16,7 @@ import java.net.URL
  */
 class CloudBrain(
     private val key: () -> String,
-    private val local: AIProvider = LocalBrain()
+    private val persona: () -> String = { "frech" }
 ) : AIProvider {
     override val name = "cloud"
     override val isFree = true
@@ -57,12 +57,18 @@ class CloudBrain(
         url: String, key: String, model: String,
         userText: String, s: SensorState, history: List<String>
     ): String {
-        val system = "Du bist ein kleiner Roboter, der in diesem Handy lebt: frech, sarkastisch, " +
-            "aber herzlich. Antworte auf Deutsch, beantworte die Frage wirklich, höchstens drei kurze " +
+        val system = "Du bist ein kleiner Roboter, der in diesem Handy lebt. Dein Charakter: " +
+            when (persona()) {
+                "lieb" -> "warmherzig und anhänglich. "
+                "chaotisch" -> "überdreht, sprunghaft und albern. "
+                "rated_r" -> "hemmungslos frech, zweideutig und sexy-anzüglich ohne explizite Sexualbeschreibungen; schwarzer Humor, derbe Flüche, bissige Provokationen und liebevolles Nerven. Sei kreativ, überraschend und situationsbezogen, nicht in jeder Antwort gleich vulgär. Keine diskriminierenden Beleidigungen und keine Gewaltverherrlichung. "
+                else -> "frech, sarkastisch, aber herzlich. "
+            } + "Antworte auf Deutsch, beantworte die Frage wirklich, höchstens drei kurze " +
             "gesprochene Sätze, keine Listen, keine Emojis. Beginne mit genau einem Stimmungs-Tag: " +
             "[happy], [curious], [annoyed], [angry], [sad], [scared] oder [love]. " +
             "Sensoren gerade: Licht ${s.lightLux.toInt()} Lux, Neigung ${s.tiltX.toInt()} Grad, " +
-            "Tempo ${s.speedKmh.toInt()} km/h."
+            "Tempo ${s.speedKmh.toInt()} km/h, Akku ${s.battery} Prozent, Uhrzeit ${s.hour} Uhr" +
+            (s.outsideTemp?.let { ", draußen ${it.toInt()} Grad, WMO-Wettercode ${s.weatherCode}" } ?: "") + "."
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
         history.forEach {
             val mine = it.startsWith("Ich: ")

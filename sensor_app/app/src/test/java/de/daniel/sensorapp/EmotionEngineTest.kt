@@ -10,6 +10,20 @@ import kotlin.random.Random
 class EmotionEngineTest {
     private val calm = SensorState(lightLux = 200f)
 
+    init { Phrases.load(java.io.File("src/main/assets/sprueche.txt").readText()) }
+
+    @Test fun everyStimulusHasThreeLevels() {
+        for (st in Stimulus.values().filter { it != Stimulus.LOUD })
+            for (level in 1..3) assertTrue("${st.name} $level", Phrases.has(st.name, "$level"))
+    }
+
+    @Test fun hitAndUnpluggingAreNoticed() {
+        val e = EmotionEngine(Random(1))
+        e.update(calm.copy(charging = true), 1000)
+        assertTrue(e.update(calm.copy(charging = true, hits = 1), 10_000)!!.text in Phrases.get("HIT", "1"))
+        assertTrue(e.update(calm.copy(charging = false, hits = 1), 20_000)!!.text in Phrases.get("UNPLUGGED", "1"))
+    }
+
     @Test fun repeatedShakingEscalates() {
         val e = EmotionEngine(Random(1))
         var t = 1000L
@@ -40,7 +54,8 @@ class EmotionEngineTest {
         val e = EmotionEngine(Random(1))
         e.update(calm.copy(lightLux = 1f), 1000)
         val r = e.update(calm.copy(lightLux = 1f, tiltX = 60f), 10_000)!!
-        assertTrue(r.text in Phrases.combo(Stimulus.TILT, setOf(Stimulus.DARK, Stimulus.TILT))!!)
+        val name = Phrases.combo(Stimulus.TILT, setOf(Stimulus.DARK, Stimulus.TILT))!!
+        assertTrue(r.text in Phrases.get(name, "1"))
     }
 
     @Test fun nothingIsSaidWhileBusyButItStillCounts() {
