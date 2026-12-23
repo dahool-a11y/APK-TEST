@@ -32,7 +32,7 @@ class LevelAudioTest {
 
     @Test fun manifestMatchesCatalogAndAssets() {
         val rows = parseCsv(File("src/main/assets/waage/audio_manifest.csv").readText())
-        assertEquals(56, rows.size)
+        assertEquals(65, rows.size)
         assertEquals(rows.map { it.getValue("ID") }.toSet(), LevelAudio.clips.keys)
         for (row in rows) {
             val clip = LevelAudio.clips.getValue(row.getValue("ID"))
@@ -120,7 +120,7 @@ class LevelAudioTest {
     @Test fun judgeUsesAudioAndKeepsDirectionsApart() {
         val j = LevelJudge(Random(4))
         val start = j.start(0)
-        assertClip(start, "A25", "A13", "A11")
+        assertClip(start, "A25", "A13", "A11", "A89", "A90")
 
         val first = j.update(Measure(8f), 9000)!!
         assertClip(first, "A04", "A06", "A21", "A22", "A23", "A31")
@@ -131,7 +131,7 @@ class LevelAudioTest {
         val jl = LevelJudge(Random(4))
         jl.start(0)
         jl.update(Measure(8f), 9000)
-        assertClip(jl.update(Measure(8f, side = -4f), 18_000)!!, "A02")
+        assertClip(jl.update(Measure(8f, side = -4f), 18_000)!!, "A02", "A84", "A85", "A86")
     }
 
     @Test fun judgeEscalatesIntoRatedRClipsAtStageThree() {

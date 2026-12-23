@@ -16,7 +16,7 @@ data class VoiceClip(
 }
 
 /**
- * Ordnet die 56 Wasserwaagen-Aufnahmen den Auslösern des [LevelJudge] zu.
+ * Ordnet die Wasserwaagen-Aufnahmen den Auslösern des [LevelJudge] zu.
  * Eine Aufnahme wird erst wiederholt, wenn alle Varianten desselben Auslösers dran waren;
  * direkte Wiederholungen und die Dubletten-Paare A06/A22, A30/A31, A32/A37 werden vermieden.
  * Gibt es für einen Auslöser (im aktuellen Modus) keine Aufnahme, liefert [pick] null und
@@ -85,7 +85,7 @@ class LevelAudio(private val random: Random = Random.Default) {
         }
 
     companion object {
-        /** Alle 56 Aufnahmen, Schlüssel = ID. Wortlaut/Intensität/Modus entsprechen audio_manifest.csv. */
+        /** Alle Aufnahmen, Schlüssel = ID. Wortlaut/Intensität/Modus entsprechen audio_manifest.csv. */
         val clips: Map<String, VoiceClip> = listOf(
             VoiceClip("A01", "Sag mal, haben sie dir ins Hirn reingepisst oder bist du wirklich so blöde?", 3, ratedOnly = true),
             VoiceClip("A02", "Mehr nach links, Alter!", 2, ratedOnly = false),
@@ -142,13 +142,22 @@ class LevelAudio(private val random: Random = Random.Default) {
             VoiceClip("A53", "Ein Toastbrot hätte das inzwischen geschafft!", 2, ratedOnly = false),
             VoiceClip("A54", "Alter, rechts, nicht links!", 2, ratedOnly = false),
             VoiceClip("A55", "Ich kotze gleich, hör auf damit!", 3, ratedOnly = true),
-            VoiceClip("A56", "Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform!", 3, ratedOnly = true)
+            VoiceClip("A56", "Heilige Scheiße, bist du unfähig! Das ist schon eine Kunstform!", 3, ratedOnly = true),
+            VoiceClip("A82", "Mit wem quatschst du? Die Wand ist immer noch schief.", 2, ratedOnly = false),
+            VoiceClip("A83", "Erzähl das jemandem, den es interessiert. Also niemandem.", 2, ratedOnly = false),
+            VoiceClip("A84", "Links runter! Dein anderes Links!", 2, ratedOnly = false),
+            VoiceClip("A85", "Liiinks. Ist. Zu. Hoch.", 2, ratedOnly = false),
+            VoiceClip("A86", "Alter, links! Nicht rechts!", 2, ratedOnly = false),
+            VoiceClip("A87", "Ganz langsam... noch ein Hauch... Nicht zittern!", 1, ratedOnly = false),
+            VoiceClip("A88", "Fast! Fast! Und daneben.", 1, ratedOnly = false),
+            VoiceClip("A89", "Wasserwaage an. Meine Erwartungen liegen bei null.", 2, ratedOnly = false),
+            VoiceClip("A90", "Ach, du willst was messen? Ausgerechnet du?", 2, ratedOnly = false)
         ).associateBy { it.id }
 
         /** Je LevelJudge-Auslöser die zugehörigen Aufnahmen; für SCHIEF zusätzlich nach Stufe getrennt. */
         private val pools: Map<String, List<Pick>> = mapOf(
             // Modus gestartet
-            "START" to listOf(p("A25"), p("A13"), p("A11")),
+            "START" to listOf(p("A25"), p("A13"), p("A11"), p("A89"), p("A90")),
             // Modus beendet
             "ENDE" to listOf(p("A44")),
             // schief: Stufe 1 = erste Fehlversuche, Stufe 2 = deutlich, Stufe 3 = eskaliert
@@ -165,10 +174,10 @@ class LevelAudio(private val random: Random = Random.Default) {
                 p("A20"), p("A26"), p("A29"), p("A30"), p("A35")
             ),
             // fast im Lot (0,6 bis 2 Grad daneben)
-            "KNAPP" to listOf(p("A52"), p("A53")),
+            "KNAPP" to listOf(p("A52"), p("A53"), p("A87"), p("A88")),
             // Richtung: "rechts" = rechte Seite zu hoch (rechts runter), "links" = linke Seite zu hoch
             "RECHTS" to listOf(p("A32"), p("A37"), p("A54")),
-            "LINKS" to listOf(p("A02")),
+            "LINKS" to listOf(p("A02"), p("A84"), p("A85"), p("A86")),
             // im Lot
             "LOT_SCHNELL" to listOf(p("A16", 3), p("A51", 3)),
             "LOT" to listOf(p("A16", 3), p("A19", 1), p("A51", 3)),
@@ -191,7 +200,7 @@ class LevelAudio(private val random: Random = Random.Default) {
             // eine Minute ohne Erfolg
             "LANGE" to listOf(p("A03"), p("A07"), p("A34"), p("A36"), p("A39"), p("A01")),
             // du redest beim Messen dazwischen
-            "GELABER" to listOf(p("A43"))
+            "GELABER" to listOf(p("A43"), p("A82"), p("A83"))
         )
 
         /** Auslöser, für die es mindestens eine Aufnahme gibt. */
